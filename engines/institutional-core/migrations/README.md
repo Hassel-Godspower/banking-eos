@@ -28,3 +28,11 @@ Use a dedicated migration role for schema changes and a restricted runtime role 
 - Back up the database and verify restore before schema upgrades.
 - Monitor migration duration, lock waits, connection failures and migration-ledger state.
 - Do not automatically roll back destructive schema changes; use forward corrective migrations and a tested recovery plan.
+
+## 0004 — Temporal history and overlap guards
+- Captures prior legal-entity and jurisdiction-assignment row snapshots before updates.
+- Makes revision history append-only for ordinary application roles.
+- Rejects overlapping effective periods for the same institution/jurisdiction/role/entity assignment key.
+- Rejects overlapping effective periods for the same institution-scoped legal registration identity.
+- Uses transaction-scoped advisory locks to serialize concurrent overlap checks.
+- Actor attribution is read from the optional transaction-local PostgreSQL setting `app.actor_id`; unset attribution is NULL and must be populated by the application transaction adapter before claiming actor-attributed history.
