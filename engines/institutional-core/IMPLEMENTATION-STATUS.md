@@ -21,6 +21,8 @@
 - Unit tests covering institution creation and profile updates, reference-data validation, institution and legal-entity lifecycle transition rejection, scope enforcement, legal entity creation, cross-institution legal-entity reference rejection, jurisdiction termination and setting revision validation.
 - PostgreSQL adapter tests for transaction commit/rollback and optimistic concurrency conflicts.
 - Migration 0004 captures legal-entity and jurisdiction-assignment prior-state revisions and rejects overlapping effective periods using transaction-scoped advisory locks.
+- Migration 0005 changes legal-registration uniqueness from global to institution-scoped and secures trigger functions with SECURITY DEFINER plus a fixed search_path.
+- PostgreSQL integration suite verifies different institutions may hold identical registration identifiers and that restricted runtime updates still invoke protected revision triggers.
 - Real PostgreSQL integration suite covers migration ledger/checksums, cross-institution foreign-key rejection, temporal overlap rejection, revision capture/immutability and audit tamper protection.
 - CI provisions PostgreSQL 16 and runs the real database integration suite.
 - Least-privilege database role provisioning template separates runtime, outbox worker and audit-export identities.
@@ -28,14 +30,14 @@
 
 ## Still outstanding before production
 - Complete API/controller implementation and HTTP runtime; the OpenAPI contract currently documents the resource surface but is not yet served by a running API.
-- Legal entity amendment/history commands; jurisdiction assignment amendment commands and stronger temporal overlap controls.
-- Stronger temporal overlap and effective-date policy for legal entities and jurisdiction assignments.
+- Legal entity amendment/history query commands; jurisdiction assignment amendment commands and explicit temporal correction/replacement workflows.
+- Domain-level temporal correction policy, including backdated amendments, future-dated changes, and explicit replacement/supersession semantics.
 - Production authentication/authorization provider adapter, platform provisioning boundary and tested policy matrix.
 - Outbox publisher/worker with leasing, retry policy, dead-letter handling, idempotent delivery and delivery observability.
 - Audit query/export API, independent audit replication and customer-specific retention/legal-hold policy.
 - Migration manifest loader and deployment-integrated SHA-256 checksum generation.
 - Expand real PostgreSQL migration integration tests across every declared supported major version, including lock contention and upgrade recovery.
-- Verify effective database grants using customer-managed login roles and run negative privilege tests against the role provisioning script.
+- Extend database role verification using customer-managed LOGIN roles (current CI uses SET ROLE from the test administrator) and test connection-level role membership in a deployment rehearsal.
 - Versioned ISO country/currency/time-zone/locale reference-data packs.
 - Generated OpenAPI conformance tests, full integration tests, security tests and performance tests.
 - Backup/restore and upgrade/rollback verification in representative customer environments.
@@ -44,7 +46,7 @@
 - `ACCEPTANCE-GATES.md` defines G0-G15 with measurable evidence requirements.
 - `SECURITY-TEST-PLAN.md` defines trust boundaries and 20 required abuse cases.
 - `RELEASE-EVIDENCE-TEMPLATE.md` records candidate identity, gate status, artefacts and independent approvals.
-- Current CI verifies typecheck and unit tests only. PostgreSQL integration, production identity, API, outbox, security, resilience and deployment gates are NOT RUN until their evidence is produced.
+- CI currently verifies typecheck, unit tests and PostgreSQL 16 integration tests. Production identity, API, outbox delivery, DAST, multi-version PostgreSQL, resilience and deployment gates remain NOT RUN until evidence is produced.
 
 ## Release gate
 Do not deploy this slice as a production banking system. The governance commands and persistence adapters are implemented as a foundation, but API execution, production identity/policy integration, outbox delivery, database integration validation and customer-environment release tests remain required.
