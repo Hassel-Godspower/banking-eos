@@ -11,12 +11,12 @@ const refs: ReferenceDataValidator = {
   isSupportedLocale: (v) => v === "en-NG",
 };
 function setup() {
-  let stored: Institution | null = null;
+  const state: { stored: Institution | null } = { stored: null };
   const repo: InstitutionRepository = {
-    create: vi.fn(async (v) => { stored = v; return v; }),
-    findById: vi.fn(async (id, scope) => stored?.id === id && scope === "bootstrap" ? stored : null),
-    findByCode: vi.fn(async (code) => stored?.code === code ? stored : null),
-    update: vi.fn(async (_old, next) => { stored = next; return next; }),
+    create: vi.fn(async (v) => { state.stored = v; return v; }),
+    findById: vi.fn(async (id, scope) => state.stored?.id === id && scope === "bootstrap" ? state.stored : null),
+    findByCode: vi.fn(async (code) => state.stored?.code === code ? state.stored : null),
+    update: vi.fn(async (_old, next) => { state.stored = next; return next; }),
   };
   const ids: IdGenerator = { next: (prefix) => `${prefix}-generated-1` };
   const clock: Clock = { now: () => new Date("2027-01-01T00:00:00.000Z") };
