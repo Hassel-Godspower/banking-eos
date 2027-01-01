@@ -12,6 +12,15 @@ export interface SqlMigration {
  * Checksums must be generated from the exact migration bytes at build time.
  */
 export async function runMigrations(pool: PgPool, migrations: readonly SqlMigration[]): Promise<void> {
+  const seen = new Set<string>();
+  let previousId = "";
+  for (const migration of migrations) {
+    if (!/^[0-9]{4}_[a-z0-9_]+$/.test(migration.id)) throw new Error(`Invalid migration id: ${migration.id}`);
+    if (seen.has(migration.id) || (previousId && migration.id <= previousId)) throw new Error("Migrations must have unique IDs in strictly ascending order.");
+    if (!/^[a-f0-9]{64}$/i.test(migration.checksum)) throw new Error(`Migration ${migration.id} must provide a SHA-256 checksum.`);
+    seen.add(migration.id);
+    previousId = migration.id;
+  }
   const client = await pool.connect();
   try {
     await client.query("SELECT pg_advisory_lock(hashtext('banking-eos:be-001:migrations'))");
@@ -21,7 +30,6 @@ export async function runMigrations(pool: PgPool, migrations: readonly SqlMigrat
       applied_at timestamptz NOT NULL DEFAULT now()
     )`);
     for (const migration of migrations) {
-      if (!/^[0-9]{4}_[a-z0-9_]+$/.test(migration.id)) throw new Error(`Invalid migration id: ${migration.id}`);
       const existing = await client.query<{ checksum: string }>(
         "SELECT checksum FROM public.banking_eos_schema_migrations WHERE migration_id=$1",
         [migration.id],
