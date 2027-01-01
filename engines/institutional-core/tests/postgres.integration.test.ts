@@ -22,6 +22,7 @@ suite("BE-001 real PostgreSQL migration and integrity gates", () => {
       "0002_audit_outbox",
       "0003_institutional_governance_constraints",
       "0004_temporal_history_and_overlap_guards",
+      "0005_tenant_scoped_registration_and_trigger_privileges",
     ];
     const migrations = await Promise.all(ids.map(async id => {
       const sql = await readFile(new URL(`../migrations/${id}.sql`, import.meta.url), "utf8");
@@ -39,6 +40,7 @@ suite("BE-001 real PostgreSQL migration and integrity gates", () => {
     expect(result.rows.map(row => row.migration_id)).toEqual([
       "0001_institutional_core", "0002_audit_outbox",
       "0003_institutional_governance_constraints", "0004_temporal_history_and_overlap_guards",
+      "0005_tenant_scoped_registration_and_trigger_privileges",
     ]);
     expect(result.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum))).toBe(true);
   });
@@ -81,4 +83,44 @@ suite("BE-001 real PostgreSQL migration and integrity gates", () => {
     await expect(pool.query("DELETE FROM institution_core.audit_events WHERE aggregate_id='entity-a'")).rejects.toMatchObject({ code: "55000" });
     await expect(pool.query("TRUNCATE institution_core.audit_events")).rejects.toMatchObject({ code: "55000" });
   });
+  it("allows different institutions to use identical jurisdiction registration identifiers", async () => {
+    await pool.query(`INSERT INTO institution_core.legal_entities
+      (id,institution_id,registered_name,entity_type,registration_identifier,registration_authority,jurisdiction_code,status,effective_from,version,created_at,updated_at)
+      VALUES ('entity-b','tenant-b','Tenant B Limited','company','A-001','Registry A','NG','active','2027-01-01',1,now(),now())`);
+    const result = await pool.query("SELECT count(*)::int AS count FROM institution_core.legal_entities WHERE registration_identifier='A-001' AND registration_authority='Registry A' AND jurisdiction_code='NG'");
+    expect(result.rows[0].count).toBe(2);
+  });
+
+  it("allows runtime updates while history triggers write protected revisions", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("SET ROLE be001_runtime");
+      await client.query("UPDATE institution_core.legal_entities SET registered_name='Tenant A Bank Group',version=3,updated_at=now() WHERE id='entity-a' AND institution_id='tenant-a'");
+      await expect(client.query("DELETE FROM institution_core.legal_entity_revisions WHERE legal_entity_id='entity-a'"))
+        .rejects.toMatchObject({ code: "42501" });
+      await client.query("RESET ROLE");
+    } finally {
+      try { await client.query("RESET ROLE"); } finally { client.release(); }
+    }
+    const history = await pool.query("SELECT snapshot->>'registered_name' AS registered_name FROM institution_core.legal_entity_revisions WHERE legal_entity_id='entity-a' AND institution_id='tenant-a' ORDER BY revision_id");
+    expect(history.rows.map(row => row.registered_name)).toContain("Tenant A Holdings");
+  });
+
+  it("enforces outbox-worker column grants and audit-export read-only grants", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("SET ROLE be001_outbox_worker");
+      await expect(client.query("UPDATE institution_core.event_outbox SET payload='{}'::jsonb WHERE id='missing'"))
+        .rejects.toMatchObject({ code: "42501" });
+      await client.query("RESET ROLE");
+      await client.query("SET ROLE be001_audit_exporter");
+      await client.query("SELECT count(*) FROM institution_core.audit_events");
+      await expect(client.query("INSERT INTO institution_core.audit_events (actor_id,institution_id,action,aggregate_id,occurred_at,correlation_id) VALUES ('x','tenant-a','x','x',now(),'x')"))
+        .rejects.toMatchObject({ code: "42501" });
+      await client.query("RESET ROLE");
+    } finally {
+      try { await client.query("RESET ROLE"); } finally { client.release(); }
+    }
+  });
+
 });
