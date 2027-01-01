@@ -1,16 +1,17 @@
 openapi: 3.1.0
 info:
   title: Banking EOS Institutional Core API
-  version: 1.0.0
-  description: Institution identity and operating-context API. Excludes core banking transaction processing.
+  version: 1.1.0
+  description: Institution identity and operating-context API. This API does not process customer financial transactions.
 servers:
   - url: /api/v1
+security:
+  - bearerAuth: []
 paths:
   /institutions:
     post:
       operationId: createInstitution
       summary: Create an institution in draft state
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.create
       requestBody:
         required: true
@@ -24,81 +25,102 @@ paths:
         '403': { description: Forbidden }
         '409': { description: Duplicate institution code }
   /institutions/{institutionId}:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
     get:
       operationId: getInstitution
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.context.read
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       responses:
-        '200': { description: Institution }
+        '200':
+          description: Institution profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Institution' }
         '404': { description: Not found in authorized institution scope }
     patch:
       operationId: updateInstitutionProfile
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.profile.update
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateInstitution' }
       responses:
-        '200': { description: Updated institution }
+        '200':
+          description: Updated institution
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Institution' }
+        '409': { description: Optimistic concurrency conflict }
+  /institutions/{institutionId}/lifecycle:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+    post:
+      operationId: changeInstitutionLifecycle
+      x-required-permission: institution.lifecycle.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetStatus]
+              properties:
+                targetStatus:
+                  type: string
+                  enum: [configuring, active, suspended, deactivated]
+      responses:
+        '200': { description: Lifecycle updated }
+        '409': { description: Invalid transition or stale version }
   /institutions/{institutionId}/legal-entities:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
     get:
       operationId: listLegalEntities
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.context.read
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       responses:
-        '200': { description: Legal entities in the institution scope }
+        '200':
+          description: Legal entities in the institution scope
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LegalEntity' }
     post:
       operationId: createLegalEntity
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.legal_entity.manage
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateLegalEntity' }
       responses:
-        '201': { description: Legal entity created in draft state }
+        '201':
+          description: Legal entity created in draft state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalEntity' }
         '403': { description: Forbidden }
         '404': { description: Institution not found in authorized scope }
         '409': { description: Registration already exists }
   /institutions/{institutionId}/jurisdiction-assignments:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
     get:
       operationId: listJurisdictionAssignments
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.context.read
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       responses:
-        '200': { description: Effective-dated jurisdiction assignments }
+        '200':
+          description: Effective-dated jurisdiction assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/JurisdictionAssignment' }
     post:
       operationId: addJurisdictionAssignment
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.jurisdiction.manage
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -109,26 +131,22 @@ paths:
         '403': { description: Forbidden }
         '404': { description: Institution or legal entity not found in scope }
   /institutions/{institutionId}/settings:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
     get:
       operationId: listInstitutionalSettings
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.context.read
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       responses:
-        '200': { description: Versioned institutional settings }
+        '200':
+          description: Versioned institutional settings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InstitutionalSetting' }
     put:
       operationId: setInstitutionalSetting
-      security: [{ bearerAuth: [] }]
       x-required-permission: institution.settings.manage
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -138,80 +156,19 @@ paths:
         '200': { description: New effective-dated setting version }
         '403': { description: Forbidden }
         '409': { description: Effective-date conflict }
-  /institutions/{institutionId}/lifecycle:
-    post:
-      operationId: changeInstitutionLifecycle
-      security: [{ bearerAuth: [] }]
-      x-required-permission: institution.lifecycle.manage
-      parameters:
-        - in: path
-          name: institutionId
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [targetStatus]
-              properties:
-                targetStatus:
-                  type: string
-                  enum: [configuring, active, suspended, deactivated]
-      responses:
-        '200': { description: Lifecycle updated }
-        '409': { description: Invalid transition }
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    InstitutionId:
+      in: path
+      name: institutionId
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 128 }
   schemas:
-    CreateLegalEntity:
-      type: object
-      additionalProperties: false
-      required: [registeredName, entityType, registrationIdentifier, registrationAuthority, jurisdictionCode, effectiveFrom]
-      properties:
-        registeredName: { type: string, minLength: 2, maxLength: 240 }
-        entityType: { type: string, minLength: 1, maxLength: 80 }
-        registrationIdentifier: { type: string, minLength: 1, maxLength: 160 }
-        registrationAuthority: { type: string, minLength: 1, maxLength: 160 }
-        jurisdictionCode: { type: string, minLength: 2, maxLength: 16 }
-        effectiveFrom: { type: string, format: date }
-    AddJurisdictionAssignment:
-      type: object
-      additionalProperties: false
-      required: [jurisdictionCode, role, effectiveFrom]
-      properties:
-        legalEntityId: { type: string }
-        jurisdictionCode: { type: string, minLength: 2, maxLength: 16 }
-        role: { type: string, enum: [incorporation, licensing, operation, data_residency, regulatory_reporting] }
-        effectiveFrom: { type: string, format: date }
-        reference: { type: string, maxLength: 240 }
-    SetInstitutionalSetting:
-      type: object
-      additionalProperties: false
-      required: [key, value, valueType, classification, effectiveFrom]
-      properties:
-        key: { type: string, minLength: 2, maxLength: 160, pattern: '^[a-z][a-z0-9_.-]+      type: object
-      additionalProperties: false
-      required: [code, legalName, institutionType, countryCode, defaultCurrency, defaultTimeZone, defaultLocale]
-      properties:
-        code: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]+$' }
-        legalName: { type: string, minLength: 2, maxLength: 240 }
-        tradingName: { type: string, maxLength: 240 }
-        institutionType: { type: string, minLength: 1, maxLength: 80 }
-        countryCode: { type: string, pattern: '^[A-Za-z]{2}$' }
-        defaultCurrency: { type: string, pattern: '^[A-Za-z]{3}$' }
-        defaultTimeZone: { type: string, minLength: 1, maxLength: 100 }
-        defaultLocale: { type: string, minLength: 2, maxLength: 35 }
- }
-        value: {}
-        valueType: { type: string, enum: [string, number, boolean, json] }
-        classification: { type: string, enum: [public, internal, confidential, restricted] }
-        effectiveFrom: { type: string, format: date-time }
     CreateInstitution:
       type: object
       additionalProperties: false
@@ -225,3 +182,92 @@ components:
         defaultCurrency: { type: string, pattern: '^[A-Za-z]{3}$' }
         defaultTimeZone: { type: string, minLength: 1, maxLength: 100 }
         defaultLocale: { type: string, minLength: 2, maxLength: 35 }
+    UpdateInstitution:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        legalName: { type: string, minLength: 2, maxLength: 240 }
+        tradingName: { type: string, maxLength: 240 }
+        institutionType: { type: string, minLength: 1, maxLength: 80 }
+        countryCode: { type: string, pattern: '^[A-Za-z]{2}$' }
+        defaultCurrency: { type: string, pattern: '^[A-Za-z]{3}$' }
+        defaultTimeZone: { type: string, minLength: 1, maxLength: 100 }
+        defaultLocale: { type: string, minLength: 2, maxLength: 35 }
+    Institution:
+      type: object
+      required: [id, code, legalName, institutionType, status, countryCode, defaultCurrency, defaultTimeZone, defaultLocale, version]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        legalName: { type: string }
+        tradingName: { type: string }
+        institutionType: { type: string }
+        status: { type: string, enum: [draft, configuring, active, suspended, deactivated] }
+        countryCode: { type: string }
+        defaultCurrency: { type: string }
+        defaultTimeZone: { type: string }
+        defaultLocale: { type: string }
+        version: { type: integer, minimum: 1 }
+    CreateLegalEntity:
+      type: object
+      additionalProperties: false
+      required: [registeredName, entityType, registrationIdentifier, registrationAuthority, jurisdictionCode, effectiveFrom]
+      properties:
+        registeredName: { type: string, minLength: 2, maxLength: 240 }
+        entityType: { type: string, minLength: 1, maxLength: 80 }
+        registrationIdentifier: { type: string, minLength: 1, maxLength: 160 }
+        registrationAuthority: { type: string, minLength: 1, maxLength: 160 }
+        jurisdictionCode: { type: string, minLength: 2, maxLength: 16 }
+        effectiveFrom: { type: string, format: date }
+    LegalEntity:
+      allOf:
+        - $ref: '#/components/schemas/CreateLegalEntity'
+        - type: object
+          required: [id, institutionId, status, version]
+          properties:
+            id: { type: string }
+            institutionId: { type: string }
+            status: { type: string, enum: [draft, pending_verification, active, suspended, dissolved] }
+            version: { type: integer }
+    AddJurisdictionAssignment:
+      type: object
+      additionalProperties: false
+      required: [jurisdictionCode, role, effectiveFrom]
+      properties:
+        legalEntityId: { type: string }
+        jurisdictionCode: { type: string, minLength: 2, maxLength: 16 }
+        role: { type: string, enum: [incorporation, licensing, operation, data_residency, regulatory_reporting] }
+        effectiveFrom: { type: string, format: date }
+        reference: { type: string, maxLength: 240 }
+    JurisdictionAssignment:
+      allOf:
+        - $ref: '#/components/schemas/AddJurisdictionAssignment'
+        - type: object
+          required: [id, institutionId, createdAt, createdBy]
+          properties:
+            id: { type: string }
+            institutionId: { type: string }
+            createdAt: { type: string, format: date-time }
+            createdBy: { type: string }
+    SetInstitutionalSetting:
+      type: object
+      additionalProperties: false
+      required: [key, value, valueType, classification, effectiveFrom]
+      properties:
+        key: { type: string, minLength: 2, maxLength: 160, pattern: '^[a-z][a-z0-9_.-]+$' }
+        value: {}
+        valueType: { type: string, enum: [string, number, boolean, json] }
+        classification: { type: string, enum: [public, internal, confidential, restricted] }
+        effectiveFrom: { type: string, format: date-time }
+    InstitutionalSetting:
+      allOf:
+        - $ref: '#/components/schemas/SetInstitutionalSetting'
+        - type: object
+          required: [id, institutionId, version, createdAt, createdBy]
+          properties:
+            id: { type: string }
+            institutionId: { type: string }
+            version: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
+            createdBy: { type: string }
