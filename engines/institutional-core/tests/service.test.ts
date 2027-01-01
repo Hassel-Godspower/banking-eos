@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { InstitutionalCoreService, type ReferenceDataValidator } from "../src/service.js";
-import type { ActorContext, Institution } from "../src/domain.js";
-import type { InstitutionRepository, IdGenerator, Clock, AuthorizationPort, AuditPort, EventOutbox, UnitOfWork } from "../src/ports.js";
+import type { ActorContext, Institution, LegalEntity, JurisdictionAssignment, InstitutionalSetting } from "../src/domain.js";
+import type { InstitutionRepository, LegalEntityRepository, JurisdictionRepository, SettingRepository, IdGenerator, Clock, AuthorizationPort, AuditPort, EventOutbox, UnitOfWork } from "../src/ports.js";
 
 const actor: ActorContext = { actorId: "user-1", institutionId: "bootstrap", correlationId: "corr-1", permissions: new Set(["institution.create", "institution.lifecycle.manage", "institution.context.read"]) };
 const refs: ReferenceDataValidator = {
@@ -12,9 +12,12 @@ const refs: ReferenceDataValidator = {
 };
 function setup() {
   const state: { stored: Institution | null } = { stored: null };
+  const entities: LegalEntity[] = [];
+  const assignments: JurisdictionAssignment[] = [];
+  const settingRows: InstitutionalSetting[] = [];
   const repo: InstitutionRepository = {
     create: vi.fn(async (v) => { state.stored = v; return v; }),
-    findById: vi.fn(async (id, scope) => state.stored?.id === id && scope === "bootstrap" ? state.stored : null),
+    findById: vi.fn(async (id, scope) => state.stored?.id === id && (scope === "bootstrap" || scope === "platform" || scope === id) ? state.stored : null),
     findByCode: vi.fn(async (code) => state.stored?.code === code ? state.stored : null),
     update: vi.fn(async (_old, next) => { state.stored = next; return next; }),
   };
@@ -24,7 +27,20 @@ function setup() {
   const audit: AuditPort = { record: vi.fn(async () => undefined) };
   const outbox: EventOutbox = { append: vi.fn(async () => undefined) };
   const uow: UnitOfWork = { run: async (work) => work() };
-  return { service: new InstitutionalCoreService(repo, ids, clock, auth, audit, outbox, uow, refs), repo, audit, outbox };
+  const legalEntities: LegalEntityRepository = {
+    create: vi.fn(async (v) => { entities.push(v); return v; }),
+    list: vi.fn(async (institutionId) => entities.filter(x => x.institutionId === institutionId)),
+    findById: vi.fn(async (id, institutionId) => entities.find(x => x.id === id && x.institutionId === institutionId) ?? null),
+  };
+  const jurisdictions: JurisdictionRepository = {
+    add: vi.fn(async (v) => { assignments.push(v); return v; }),
+    list: vi.fn(async (institutionId) => assignments.filter(x => x.institutionId === institutionId)),
+  };
+  const settings: SettingRepository = {
+    upsert: vi.fn(async (v) => { settingRows.push(v); return v; }),
+    list: vi.fn(async (institutionId) => settingRows.filter(x => x.institutionId === institutionId)),
+  };
+  return { service: new InstitutionalCoreService(repo, ids, clock, auth, audit, outbox, uow, refs, legalEntities, jurisdictions, settings), repo, audit, outbox, legalEntities, jurisdictions, settings };
 }
 const input = { code: "HV-BANK", legalName: "HighValue Demonstration Bank", institutionType: "commercial_bank", countryCode: "NG", defaultCurrency: "NGN", defaultTimeZone: "Africa/Lagos", defaultLocale: "en-NG" };
 
@@ -49,6 +65,47 @@ describe("InstitutionalCoreService", () => {
     const created = await service.createInstitution(actor, input);
     await expect(service.changeLifecycle(actor, created.id, "active")).rejects.toThrow(/Cannot transition/);
   });
+  it("creates legal entities with tenant scope, audit and outbox records", async () => {
+    const { service, legalEntities, audit, outbox } = setup();
+    const created = await service.createInstitution(actor, input);
+    const platformActor = { ...actor, institutionId: "platform", permissions: new Set([...actor.permissions, "institution.legal_entity.manage"]) };
+    const entity = await service.createLegalEntity(platformActor, created.id, {
+      registeredName: "HighValue Bank Nigeria Limited", entityType: "company",
+      registrationIdentifier: "RC-12345", registrationAuthority: "CAC",
+      jurisdictionCode: "NG", effectiveFrom: "2027-01-01",
+    });
+    expect(entity.institutionId).toBe(created.id);
+    expect(entity.status).toBe("draft");
+    expect(legalEntities.create).toHaveBeenCalledOnce();
+    expect(audit.record).toHaveBeenCalledTimes(2);
+    expect(outbox.append).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects jurisdiction assignments referencing another institution's legal entity", async () => {
+    const { service } = setup();
+    const created = await service.createInstitution(actor, input);
+    const platformActor = { ...actor, institutionId: "platform" };
+    await expect(service.addJurisdictionAssignment(platformActor, created.id, {
+      legalEntityId: "foreign-entity", jurisdictionCode: "NG", role: "licensing", effectiveFrom: "2027-01-01",
+    })).rejects.toThrow(/Legal entity was not found/);
+  });
+
+  it("versions settings and rejects mismatched value types", async () => {
+    const { service, settings } = setup();
+    const created = await service.createInstitution(actor, input);
+    const platformActor = { ...actor, institutionId: "platform" };
+    const first = await service.setInstitutionalSetting(platformActor, created.id, {
+      key: "security.mfa_required", value: true, valueType: "boolean",
+      classification: "restricted", effectiveFrom: "2027-01-01T00:00:00.000Z",
+    });
+    expect(first.version).toBe(1);
+    await expect(service.setInstitutionalSetting(platformActor, created.id, {
+      key: "security.mfa_required", value: "yes", valueType: "boolean",
+      classification: "restricted", effectiveFrom: "2027-02-01T00:00:00.000Z",
+    })).rejects.toThrow(/does not match/);
+    expect(settings.upsert).toHaveBeenCalledOnce();
+  });
+
   it("enforces institution scope on reads", async () => {
     const { service } = setup();
     const created = await service.createInstitution(actor, input);
