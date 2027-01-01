@@ -109,6 +109,8 @@ export class PostgresJurisdictionRepository implements JurisdictionRepository {
 export class PostgresSettingRepository implements SettingRepository {
   constructor(private readonly db:PgExecutionContext){}
   async upsert(s:InstitutionalSetting):Promise<InstitutionalSetting>{
+    // Must be called inside the shared unit of work; serialize writes per tenant/key.
+    await this.db.query("SELECT pg_advisory_xact_lock(hashtext($1))",[`banking-eos:setting:${s.institutionId}:${s.key}`]);
     await this.db.query("UPDATE institution_core.settings SET effective_to=$3 WHERE institution_id=$1 AND setting_key=$2 AND effective_to IS NULL AND effective_from < $3",[s.institutionId,s.key,s.effectiveFrom]);
     const r=await this.db.query<DbSetting>(`INSERT INTO institution_core.settings (id,institution_id,setting_key,setting_value,value_type,classification,effective_from,effective_to,version,created_at,created_by) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [s.id,s.institutionId,s.key,JSON.stringify(s.value),s.valueType,s.classification,s.effectiveFrom,s.effectiveTo??null,s.version,s.createdAt,s.createdBy]);return mapSetting(r.rows[0]!);
