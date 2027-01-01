@@ -15,6 +15,20 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: be001_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d be001_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -26,3 +40,7 @@ jobs:
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm typecheck:be-001
       - run: pnpm test:be-001
+      - name: PostgreSQL integration and integrity gates
+        run: pnpm --dir engines/institutional-core test:integration
+        env:
+          BE001_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
