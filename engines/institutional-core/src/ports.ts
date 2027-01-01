@@ -13,10 +13,12 @@ export interface LegalEntityRepository {
   create(entity: LegalEntity): Promise<LegalEntity>;
   list(institutionId: string): Promise<LegalEntity[]>;
   findById(id: string, institutionId: string): Promise<LegalEntity | null>;
+  update(current: LegalEntity, next: LegalEntity): Promise<LegalEntity>;
 }
 export interface JurisdictionRepository {
   add(assignment: JurisdictionAssignment): Promise<JurisdictionAssignment>;
   list(institutionId: string): Promise<JurisdictionAssignment[]>;
+  end(id: string, institutionId: string, effectiveTo: string): Promise<JurisdictionAssignment>;
 }
 export interface SettingRepository {
   lock(institutionId: string, key: string): Promise<void>;
