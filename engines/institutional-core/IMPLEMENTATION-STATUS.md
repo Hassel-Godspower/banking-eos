@@ -6,8 +6,8 @@
 - Institution code, legal name, country, currency, IANA time-zone and locale validation through an injected reference-data port.
 - Institution-scoped PostgreSQL institution repository and optimistic concurrency checks.
 - PostgreSQL legal-entity repository with registration uniqueness handling.
-- Legal entity creation and scoped listing commands.
-- Jurisdiction assignment creation and scoped listing commands; linked legal entities are verified within the same institution.
+- Legal entity creation, scoped listing and constrained lifecycle transition commands with optimistic concurrency.
+- Jurisdiction assignment creation, scoped listing and effective-dated termination commands; linked legal entities are verified within the same institution.
 - Institutional setting creation/versioning and scoped listing commands; value types and classifications are validated.
 - Effective-dated setting revisions; per-institution/key advisory transaction lock is acquired before reading the latest revision and held through write, with a partial unique index for one open version.
 - Date-only effective-date mapping is preserved separately from timestamp mapping.
@@ -18,13 +18,13 @@
 - PostgreSQL schema migrations for institution, legal entity, jurisdiction, settings, audit and outbox records; tenant-consistent composite legal-entity reference constraint.
 - Versioned domain event and permission contracts.
 - OpenAPI contracts for institution, legal entity, jurisdiction assignment and institutional setting operations.
-- Unit tests covering institution creation, reference-data validation, lifecycle transition rejection, scope enforcement, legal entity creation, cross-institution legal-entity reference rejection and setting value validation.
+- Unit tests covering institution creation and profile updates, reference-data validation, institution and legal-entity lifecycle transition rejection, scope enforcement, legal entity creation, cross-institution legal-entity reference rejection, jurisdiction termination and setting revision validation.
 - PostgreSQL adapter tests for transaction commit/rollback and optimistic concurrency conflicts.
 - GitHub Actions CI workflow configured for typecheck and unit tests.
 
 ## Still outstanding before production
 - Complete API/controller implementation and HTTP runtime; the OpenAPI contract currently documents the resource surface but is not yet served by a running API.
-- Legal entity lifecycle and amendment commands; jurisdiction assignment end/amend commands.
+- Legal entity amendment/history commands; jurisdiction assignment amendment commands and stronger temporal overlap controls.
 - Stronger temporal overlap and effective-date policy for legal entities and jurisdiction assignments.
 - Production authentication/authorization provider adapter, platform provisioning boundary and tested policy matrix.
 - Outbox publisher/worker with leasing, retry policy, dead-letter handling, idempotent delivery and delivery observability.
