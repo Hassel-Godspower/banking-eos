@@ -145,6 +145,30 @@ export class InstitutionalCoreService {
     return repo.list(institutionId);
   }
 
+  async changeLegalEntityStatus(actor: ActorContext, institutionId: string, id: string, target: LegalEntity["status"]): Promise<LegalEntity> {
+    const repo = this.requireRepo(this.legalEntities, "Legal-entity");
+    await this.assertInstitution(actor, institutionId, "institution.legal_entity.manage");
+    const current = await repo.findById(id, institutionId);
+    if (!current) throw new NotFoundError("Legal entity was not found in this institution.");
+    const transitions: Record<LegalEntity["status"], LegalEntity["status"][]> = {
+      draft: ["pending_verification"],
+      pending_verification: ["active", "suspended"],
+      active: ["suspended"],
+      suspended: ["active", "dissolved"],
+      dissolved: [],
+    };
+    if (!transitions[current.status].includes(target)) {
+      throw new InvalidStateTransitionError(`Cannot transition legal entity from ${current.status} to ${target}.`);
+    }
+    const now = this.clock.now().toISOString();
+    const next: LegalEntity = { ...current, status: target, updatedAt: now, version: current.version + 1 };
+    return this.uow.run(async () => {
+      const saved = await repo.update(current, next);
+      await this.recordChange(actor, institutionId, id, "institution.legal_entity.status_changed", "institution.legal_entity_status_changed.v1", { previousStatus: current.status, status: saved.status, version: saved.version });
+      return saved;
+    });
+  }
+
   async addJurisdictionAssignment(actor: ActorContext, institutionId: string, input: AddJurisdictionAssignmentInput): Promise<JurisdictionAssignment> {
     const repo = this.requireRepo(this.jurisdictions, "Jurisdiction");
     await this.assertInstitution(actor, institutionId, "institution.jurisdiction.manage");
@@ -175,6 +199,17 @@ export class InstitutionalCoreService {
     const repo = this.requireRepo(this.jurisdictions, "Jurisdiction");
     await this.assertInstitution(actor, institutionId, "institution.context.read");
     return repo.list(institutionId);
+  }
+
+  async endJurisdictionAssignment(actor: ActorContext, institutionId: string, id: string, effectiveTo: string): Promise<JurisdictionAssignment> {
+    const repo = this.requireRepo(this.jurisdictions, "Jurisdiction");
+    await this.assertInstitution(actor, institutionId, "institution.jurisdiction.manage");
+    this.validateDate(effectiveTo, "Effective-to date");
+    return this.uow.run(async () => {
+      const saved = await repo.end(id, institutionId, effectiveTo);
+      await this.recordChange(actor, institutionId, id, "institution.jurisdiction.ended", "institution.jurisdiction_ended.v1", { jurisdictionCode: saved.jurisdictionCode, role: saved.role, effectiveTo });
+      return saved;
+    });
   }
 
   async setInstitutionalSetting(actor: ActorContext, institutionId: string, input: SetInstitutionalSettingInput): Promise<InstitutionalSetting> {
