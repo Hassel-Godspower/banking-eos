@@ -1,32 +1,39 @@
 # BE-001 Implementation Status
 
 ## Implemented
-- Institutional and legal-entity domain types.
+- Institutional domain types and command input contracts.
 - Institution creation, scoped retrieval and lifecycle application service.
 - Institution code, legal name, country, currency, IANA time-zone and locale validation through an injected reference-data port.
-- Institution-scoped repository contract and PostgreSQL institution repository.
-- Optimistic concurrency on institution updates using the aggregate version.
-- PostgreSQL transaction boundary using a connection-scoped execution context; service repository, audit and outbox writes participate in the same transaction.
+- Institution-scoped PostgreSQL institution repository and optimistic concurrency checks.
+- PostgreSQL legal-entity repository with registration uniqueness handling.
+- Legal entity creation and scoped listing commands.
+- Jurisdiction assignment creation and scoped listing commands; linked legal entities are verified within the same institution.
+- Institutional setting creation/versioning and scoped listing commands; value types and classifications are validated.
+- Effective-dated setting revisions; previous current version is closed within the transaction, with per-setting advisory transaction locking and a partial unique index for one open version.
+- Date-only effective-date mapping is preserved separately from timestamp mapping.
+- Shared PostgreSQL transaction context and unit-of-work adapter.
 - PostgreSQL audit-event and transactional-outbox persistence adapters.
-- Append-only audit-table trigger and PUBLIC mutation revocation.
-- Transactional migration runner with advisory locking, migration ledger and immutable checksum enforcement.
-- PostgreSQL schema migrations for institutions, legal entities, jurisdiction assignments, settings, audit events and outbox records.
-- Versioned event and permission contracts.
-- OpenAPI outline for initial institution endpoints.
-- Unit tests for creation, reference-data validation, lifecycle transition rejection and institution-scope enforcement.
-- Adapter tests for transaction commit/rollback routing and optimistic concurrency conflicts.
-- CI workflow for typecheck and unit tests.
+- Append-only audit trigger protections against UPDATE, DELETE and TRUNCATE.
+- Transactional migration runner with advisory locking, ordered migration IDs, SHA-256 checksum format validation, migration ledger and immutable checksum enforcement.
+- PostgreSQL schema migrations for institution, legal entity, jurisdiction, settings, audit and outbox records; tenant-consistent composite legal-entity reference constraint.
+- Versioned domain event and permission contracts.
+- OpenAPI contracts for institution, legal entity, jurisdiction assignment and institutional setting operations.
+- Unit tests covering institution creation, reference-data validation, lifecycle transition rejection, scope enforcement, legal entity creation, cross-institution legal-entity reference rejection and setting value validation.
+- PostgreSQL adapter tests for transaction commit/rollback and optimistic concurrency conflicts.
+- GitHub Actions CI workflow configured for typecheck and unit tests.
 
 ## Still outstanding before production
-- Complete legal-entity, jurisdiction-assignment and settings application commands and their PostgreSQL repositories.
-- Institution profile update command and API/controller implementation.
-- Production authentication/authorization provider adapter and platform provisioning boundary.
-- Outbox publisher/worker with leasing, retry policy, dead-letter handling and delivery observability.
+- Institution profile update command and complete API/controller implementation.
+- Legal entity lifecycle and amendment commands; jurisdiction assignment end/amend commands.
+- Stronger temporal overlap and effective-date policy for legal entities and jurisdiction assignments.
+- Production authentication/authorization provider adapter, platform provisioning boundary and tested policy matrix.
+- Outbox publisher/worker with leasing, retry policy, dead-letter handling, idempotent delivery and delivery observability.
 - Audit query/export API, independent audit replication and customer-specific retention/legal-hold policy.
-- Migration manifest loader, deployment-integrated checksum generation and migration integration tests against supported PostgreSQL versions.
-- Reference-data packs and versioned ISO/IANA dataset strategy.
-- Generated OpenAPI conformance tests, integration tests, authorization tests, security tests and performance tests.
+- Migration manifest loader and deployment-integrated SHA-256 checksum generation.
+- Migration integration tests against supported PostgreSQL versions, including lock contention and upgrade recovery.
+- Versioned ISO country/currency/time-zone/locale reference-data packs.
+- Generated OpenAPI conformance tests, full integration tests, security tests and performance tests.
 - Backup/restore and upgrade/rollback verification in representative customer environments.
 
 ## Release gate
-Do not deploy this slice as a production banking system. The current work adds persistence infrastructure and transaction-safe audit/outbox writes, but the remaining commands, adapters, controls, integration tests and customer-environment validation are required before production readiness.
+Do not deploy this slice as a production banking system. The governance commands and persistence adapters are implemented as a foundation, but API execution, production identity/policy integration, outbox delivery, database integration validation and customer-environment release tests remain required.
