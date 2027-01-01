@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";\nimport type { PgPool } from "./postgres.js";
+import { createHash } from "node:crypto";
+import type { PgPool } from "./postgres.js";
 
 export interface SqlMigration {
   id: string;
@@ -17,7 +18,9 @@ export async function runMigrations(pool: PgPool, migrations: readonly SqlMigrat
   for (const migration of migrations) {
     if (!/^[0-9]{4}_[a-z0-9_]+$/.test(migration.id)) throw new Error(`Invalid migration id: ${migration.id}`);
     if (seen.has(migration.id) || (previousId && migration.id <= previousId)) throw new Error("Migrations must have unique IDs in strictly ascending order.");
-    if (!/^[a-f0-9]{64}$/i.test(migration.checksum)) throw new Error(`Migration ${migration.id} must provide a SHA-256 checksum.`);\n    const actualChecksum = createHash("sha256").update(migration.sql, "utf8").digest("hex");\n    if (actualChecksum.toLowerCase() !== migration.checksum.toLowerCase()) throw new Error(`Migration ${migration.id} checksum does not match its SQL contents.`);
+    if (!/^[a-f0-9]{64}$/i.test(migration.checksum)) throw new Error(`Migration ${migration.id} must provide a SHA-256 checksum.`);
+    const actualChecksum = createHash("sha256").update(migration.sql, "utf8").digest("hex");
+    if (actualChecksum.toLowerCase() !== migration.checksum.toLowerCase()) throw new Error(`Migration ${migration.id} checksum does not match its SQL contents.`);
     seen.add(migration.id);
     previousId = migration.id;
   }
