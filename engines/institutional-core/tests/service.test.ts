@@ -31,10 +31,12 @@ function setup() {
     create: vi.fn(async (v) => { entities.push(v); return v; }),
     list: vi.fn(async (institutionId) => entities.filter(x => x.institutionId === institutionId)),
     findById: vi.fn(async (id, institutionId) => entities.find(x => x.id === id && x.institutionId === institutionId) ?? null),
+    update: vi.fn(async (_current, next) => { const index = entities.findIndex(x => x.id === next.id); if (index >= 0) entities[index] = next; return next; }),
   };
   const jurisdictions: JurisdictionRepository = {
     add: vi.fn(async (v) => { assignments.push(v); return v; }),
     list: vi.fn(async (institutionId) => assignments.filter(x => x.institutionId === institutionId)),
+    end: vi.fn(async (id, institutionId, effectiveTo) => { const index = assignments.findIndex(x => x.id === id && x.institutionId === institutionId); if (index < 0) throw new Error("assignment not found"); assignments[index] = { ...assignments[index]!, effectiveTo }; return assignments[index]!; }),
   };
   const settings: SettingRepository = {
     lock: vi.fn(async () => undefined),
@@ -117,6 +119,41 @@ describe("InstitutionalCoreService", () => {
     })).rejects.toThrow(/does not match/);
     expect(settings.lock).toHaveBeenCalledWith(created.id, "security.mfa_required");
     expect(settings.upsert).toHaveBeenCalledOnce();
+  });
+
+  it("enforces legal entity lifecycle transitions and records each change", async () => {
+    const { service, legalEntities, audit, outbox } = setup();
+    const created = await service.createInstitution(actor, input);
+    const platformActor = { ...actor, institutionId: "platform", permissions: new Set([...actor.permissions, "institution.legal_entity.manage"]) };
+    const entity = await service.createLegalEntity(platformActor, created.id, {
+      registeredName: "HighValue Bank Nigeria Limited", entityType: "company",
+      registrationIdentifier: "RC-12345", registrationAuthority: "CAC",
+      jurisdictionCode: "NG", effectiveFrom: "2027-01-01",
+    });
+    await expect(service.changeLegalEntityStatus(platformActor, created.id, entity.id, "active"))
+      .rejects.toThrow(/Cannot transition/);
+    const pending = await service.changeLegalEntityStatus(platformActor, created.id, entity.id, "pending_verification");
+    const active = await service.changeLegalEntityStatus(platformActor, created.id, entity.id, "active");
+    expect(pending.version).toBe(2);
+    expect(active.status).toBe("active");
+    expect(active.version).toBe(3);
+    expect(legalEntities.update).toHaveBeenCalledTimes(2);
+    expect(audit.record).toHaveBeenCalledTimes(4);
+    expect(outbox.append).toHaveBeenCalledTimes(4);
+  });
+
+  it("ends a jurisdiction assignment with an effective date and audit evidence", async () => {
+    const { service, jurisdictions, audit, outbox } = setup();
+    const created = await service.createInstitution(actor, input);
+    const platformActor = { ...actor, institutionId: "platform", permissions: new Set([...actor.permissions, "institution.jurisdiction.manage"]) };
+    const assignment = await service.addJurisdictionAssignment(platformActor, created.id, {
+      jurisdictionCode: "NG", role: "licensing", effectiveFrom: "2027-01-01",
+    });
+    const ended = await service.endJurisdictionAssignment(platformActor, created.id, assignment.id, "2027-12-31");
+    expect(ended.effectiveTo).toBe("2027-12-31");
+    expect(jurisdictions.end).toHaveBeenCalledOnce();
+    expect(audit.record).toHaveBeenCalledTimes(3);
+    expect(outbox.append).toHaveBeenCalledTimes(3);
   });
 
   it("enforces institution scope on reads", async () => {
