@@ -193,6 +193,7 @@ export class InstitutionalCoreService {
     }
     if (!/^\d{4}-\d{2}-\d{2}T/.test(input.effectiveFrom) || Number.isNaN(Date.parse(input.effectiveFrom))) throw new ValidationError("Setting effective-from must be a valid ISO date-time.");
     return this.uow.run(async () => {
+      await repo.lock(institutionId, input.key);
       const prior = await repo.list(institutionId);
       const versions = prior.filter(x => x.key === input.key).sort((a,b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
       if (versions[0] && input.effectiveFrom <= versions[0].effectiveFrom) throw new ConflictError("A setting revision must have an effective date later than the latest recorded version.");
