@@ -19,6 +19,7 @@ export interface JurisdictionRepository {
   list(institutionId: string): Promise<JurisdictionAssignment[]>;
 }
 export interface SettingRepository {
+  lock(institutionId: string, key: string): Promise<void>;
   upsert(setting: InstitutionalSetting): Promise<InstitutionalSetting>;
   list(institutionId: string): Promise<InstitutionalSetting[]>;
 }
