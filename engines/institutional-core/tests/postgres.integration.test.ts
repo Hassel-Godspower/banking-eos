@@ -28,6 +28,8 @@ suite("BE-001 real PostgreSQL migration and integrity gates", () => {
       return { id, sql, checksum: createHash("sha256").update(sql, "utf8").digest("hex") };
     }));
     await runMigrations(pool, migrations);
+    const roleSql = await readFile(new URL("../ops/provision-database-roles.sql", import.meta.url), "utf8");
+    await pool.query(roleSql);
   }, 30_000);
 
   afterAll(async () => { if (pool) await pool.end(); });
