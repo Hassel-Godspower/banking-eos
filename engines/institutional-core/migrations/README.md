@@ -36,3 +36,12 @@ Use a dedicated migration role for schema changes and a restricted runtime role 
 - Rejects overlapping effective periods for the same institution-scoped legal registration identity.
 - Uses transaction-scoped advisory locks to serialize concurrent overlap checks.
 - Actor attribution is read from the optional transaction-local PostgreSQL setting `app.actor_id`; unset attribution is NULL and must be populated by the application transaction adapter before claiming actor-attributed history.
+
+## Least-privilege role provisioning
+- Apply `ops/provision-database-roles.sql` as a controlled DBA after migrations.
+- It creates NOLOGIN group roles for runtime, outbox worker and audit export; customer-owned LOGIN roles receive membership separately.
+- The migration identity remains separate and must own/apply schema migrations only during controlled deployment.
+- Runtime has no DELETE, DDL, schema ownership, audit UPDATE/DELETE/TRUNCATE or outbox acknowledgement rights.
+- The outbox worker can update only delivery metadata columns, not event identity or payload.
+- Audit export is read-only. The export service must separately record export activity.
+- Review grants against the exact enabled module set and test effective privileges using the actual login roles before release.
