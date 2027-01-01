@@ -130,6 +130,56 @@ paths:
         '201': { description: Jurisdiction assignment created }
         '403': { description: Forbidden }
         '404': { description: Institution or legal entity not found in scope }
+  /institutions/{institutionId}/legal-entities/{legalEntityId}/lifecycle:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - in: path
+        name: legalEntityId
+        required: true
+        schema: { type: string }
+    post:
+      operationId: changeLegalEntityStatus
+      x-required-permission: institution.legal_entity.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [targetStatus]
+              properties:
+                targetStatus:
+                  type: string
+                  enum: [pending_verification, active, suspended, dissolved]
+      responses:
+        '200': { description: Legal entity status updated }
+        '404': { description: Legal entity not found in institution scope }
+        '409': { description: Invalid lifecycle transition or stale version }
+  /institutions/{institutionId}/jurisdiction-assignments/{assignmentId}/end:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - in: path
+        name: assignmentId
+        required: true
+        schema: { type: string }
+    post:
+      operationId: endJurisdictionAssignment
+      x-required-permission: institution.jurisdiction.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [effectiveTo]
+              properties:
+                effectiveTo: { type: string, format: date }
+      responses:
+        '200': { description: Jurisdiction assignment ended }
+        '404': { description: Assignment not found in institution scope }
+        '409': { description: Assignment already ended or invalid effective date }
   /institutions/{institutionId}/settings:
     parameters:
       - $ref: '#/components/parameters/InstitutionId'
