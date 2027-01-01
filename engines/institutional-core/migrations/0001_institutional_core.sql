@@ -1,5 +1,5 @@
--- BE-001 Institutional Core — initial PostgreSQL migration
-BEGIN;
+-- BE-001 Institutional Core — initial PostgreSQL migration.
+-- The migration runner wraps this file and its ledger write in one transaction.
 
 CREATE SCHEMA IF NOT EXISTS institution_core;
 
@@ -75,5 +75,3 @@ CREATE TABLE institution_core.settings (
   CHECK (effective_to IS NULL OR effective_to > effective_from)
 );
 CREATE INDEX institutional_settings_lookup_idx ON institution_core.settings(institution_id, setting_key, effective_from DESC);
-
-COMMIT;
