@@ -2,19 +2,19 @@
 
 ## Implemented
 - Institutional domain types and command input contracts.
-- Institution creation, scoped retrieval and lifecycle application service.
+- Institution creation, scoped retrieval, profile update and lifecycle application commands; profile changes use optimistic versioning and transactional audit/outbox records.
 - Institution code, legal name, country, currency, IANA time-zone and locale validation through an injected reference-data port.
 - Institution-scoped PostgreSQL institution repository and optimistic concurrency checks.
 - PostgreSQL legal-entity repository with registration uniqueness handling.
 - Legal entity creation and scoped listing commands.
 - Jurisdiction assignment creation and scoped listing commands; linked legal entities are verified within the same institution.
 - Institutional setting creation/versioning and scoped listing commands; value types and classifications are validated.
-- Effective-dated setting revisions; previous current version is closed within the transaction, with per-setting advisory transaction locking and a partial unique index for one open version.
+- Effective-dated setting revisions; per-institution/key advisory transaction lock is acquired before reading the latest revision and held through write, with a partial unique index for one open version.
 - Date-only effective-date mapping is preserved separately from timestamp mapping.
 - Shared PostgreSQL transaction context and unit-of-work adapter.
 - PostgreSQL audit-event and transactional-outbox persistence adapters.
 - Append-only audit trigger protections against UPDATE, DELETE and TRUNCATE.
-- Transactional migration runner with advisory locking, ordered migration IDs, SHA-256 checksum format validation, migration ledger and immutable checksum enforcement.
+- Transactional migration runner with advisory locking, ordered migration IDs, SHA-256 verification against exact SQL contents, migration ledger and immutable checksum enforcement.
 - PostgreSQL schema migrations for institution, legal entity, jurisdiction, settings, audit and outbox records; tenant-consistent composite legal-entity reference constraint.
 - Versioned domain event and permission contracts.
 - OpenAPI contracts for institution, legal entity, jurisdiction assignment and institutional setting operations.
@@ -23,7 +23,7 @@
 - GitHub Actions CI workflow configured for typecheck and unit tests.
 
 ## Still outstanding before production
-- Institution profile update command and complete API/controller implementation.
+- Complete API/controller implementation and HTTP runtime; the OpenAPI contract currently documents the resource surface but is not yet served by a running API.
 - Legal entity lifecycle and amendment commands; jurisdiction assignment end/amend commands.
 - Stronger temporal overlap and effective-date policy for legal entities and jurisdiction assignments.
 - Production authentication/authorization provider adapter, platform provisioning boundary and tested policy matrix.
