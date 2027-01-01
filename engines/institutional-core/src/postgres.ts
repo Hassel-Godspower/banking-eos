@@ -98,6 +98,16 @@ export class PostgresLegalEntityRepository implements LegalEntityRepository {
   }
   async list(institutionId:string):Promise<LegalEntity[]>{const r=await this.db.query<DbLegalEntity>("SELECT * FROM institution_core.legal_entities WHERE institution_id=$1 ORDER BY registered_name,id",[institutionId]);return r.rows.map(mapLegalEntity);}
   async findById(id:string,institutionId:string):Promise<LegalEntity|null>{const r=await this.db.query<DbLegalEntity>("SELECT * FROM institution_core.legal_entities WHERE id=$1 AND institution_id=$2",[id,institutionId]);return r.rows[0]?mapLegalEntity(r.rows[0]):null;}
+  async update(current:LegalEntity,next:LegalEntity):Promise<LegalEntity>{
+    const r=await this.db.query<DbLegalEntity>(
+      `UPDATE institution_core.legal_entities SET registered_name=$4,entity_type=$5,registration_identifier=$6,
+       registration_authority=$7,jurisdiction_code=$8,status=$9,effective_from=$10,effective_to=$11,
+       updated_at=$12,version=$13 WHERE id=$1 AND institution_id=$2 AND version=$3 RETURNING *`,
+      [current.id,current.institutionId,current.version,next.registeredName,next.entityType,next.registrationIdentifier,
+       next.registrationAuthority,next.jurisdictionCode,next.status,next.effectiveFrom,next.effectiveTo??null,next.updatedAt,next.version]);
+    if(!r.rows[0])throw new ConflictError("Legal entity was modified by another request; reload and retry.");
+    return mapLegalEntity(r.rows[0]);
+  }
 }
 export class PostgresJurisdictionRepository implements JurisdictionRepository {
   constructor(private readonly db:PgExecutionContext){}
@@ -106,6 +116,14 @@ export class PostgresJurisdictionRepository implements JurisdictionRepository {
       [a.id,a.institutionId,a.legalEntityId??null,a.jurisdictionCode,a.role,a.effectiveFrom,a.effectiveTo??null,a.reference??null,a.createdAt,a.createdBy]);return mapJurisdiction(r.rows[0]!);
   }
   async list(institutionId:string):Promise<JurisdictionAssignment[]>{const r=await this.db.query<DbJurisdiction>("SELECT * FROM institution_core.jurisdiction_assignments WHERE institution_id=$1 ORDER BY effective_from DESC,id",[institutionId]);return r.rows.map(mapJurisdiction);}
+  async end(id:string,institutionId:string,effectiveTo:string):Promise<JurisdictionAssignment>{
+    const r=await this.db.query<DbJurisdiction>(
+      `UPDATE institution_core.jurisdiction_assignments SET effective_to=$3
+       WHERE id=$1 AND institution_id=$2 AND effective_to IS NULL AND effective_from <= $3 RETURNING *`,
+      [id,institutionId,effectiveTo]);
+    if(!r.rows[0])throw new ConflictError("Jurisdiction assignment was not found, already ended, or has an invalid end date.");
+    return mapJurisdiction(r.rows[0]);
+  }
 }
 export class PostgresSettingRepository implements SettingRepository {
   constructor(private readonly db:PgExecutionContext){}
