@@ -1,0 +1,21 @@
+# Component Intake Record
+
+- Component name:
+- Repository/product URL:
+- Owner/maintainer:
+- Exact commit/tag/version:
+- Retrieval date:
+- Intended Banking EOS engine/module:
+- Functional capabilities assessed:
+- Licence and licence file path:
+- Copyright/NOTICE/CLA/patent terms:
+- Direct and transitive dependencies:
+- Security findings and maintenance status:
+- Proposed use: reuse / adapt / reference only / clean-room alternative / reject
+- Required attribution and notices:
+- Copyleft/compatibility analysis:
+- Data/privacy implications:
+- Modifications and patch provenance:
+- SBOM identifier:
+- Reviewer and approval date:
+- Decision rationale and conditions:
