@@ -11,14 +11,14 @@ function fakeResult<Row>(rows: Row[] = []): QueryResult<Row> {
 function fakePool(queryImpl: (sql: string, values?: readonly unknown[]) => Promise<QueryResult<any>> = async () => fakeResult()) {
   const statements: string[] = [];
   const client: PgClient = {
-    query: vi.fn(async <Row>(sql: string, values?: readonly unknown[]) => {
+    query: vi.fn(async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql.trim().split(/\s+/).slice(0, 2).join(" "));
-      return await queryImpl(sql, values) as QueryResult<Row>;
-    }),
+      return await queryImpl(sql, values);
+    }) as PgClient["query"],
     release: vi.fn(),
   };
   const pool: PgPool = {
-    query: vi.fn(async <Row>(sql: string, values?: readonly unknown[]) => await queryImpl(sql, values) as QueryResult<Row>),
+    query: vi.fn(async (sql: string, values?: readonly unknown[]) => await queryImpl(sql, values)) as PgPool["query"],
     connect: vi.fn(async () => client),
   };
   return { pool, client, statements };
