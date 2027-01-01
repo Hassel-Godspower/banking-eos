@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Institution } from "./domain.js";
-import type { AuditPort, EventOutbox, InstitutionRepository, UnitOfWork } from "./ports.js";
+import type { Institution, LegalEntity, JurisdictionAssignment, InstitutionalSetting } from "./domain.js";
+import type { AuditPort, EventOutbox, InstitutionRepository, LegalEntityRepository, JurisdictionRepository, SettingRepository, UnitOfWork } from "./ports.js";
 import { ConflictError } from "./errors.js";
 
 export interface QueryResult<Row = Record<string, unknown>> {
@@ -123,5 +123,103 @@ export class PostgresEventOutboxAdapter implements EventOutbox {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
       [event.id,event.type,event.version,event.institutionId,event.aggregateId,event.occurredAt,event.actorId,event.correlationId,JSON.stringify(event.payload)],
     );
+  }
+}
+
+
+type DbLegalEntity = {
+  id:string; institution_id:string; registered_name:string; entity_type:string;
+  registration_identifier:string; registration_authority:string; jurisdiction_code:string;
+  status:LegalEntity["status"]; effective_from:Date|string; effective_to:Date|string|null;
+  created_at:Date|string; updated_at:Date|string; version:number;
+};
+type DbJurisdiction = {
+  id:string; institution_id:string; legal_entity_id:string|null; jurisdiction_code:string;
+  assignment_role:JurisdictionAssignment["role"]; effective_from:Date|string; effective_to:Date|string|null;
+  reference:string|null; created_at:Date|string; created_by:string;
+};
+type DbSetting = {
+  id:string; institution_id:string; setting_key:string; setting_value:unknown;
+  value_type:InstitutionalSetting["valueType"]; classification:InstitutionalSetting["classification"];
+  effective_from:Date|string; effective_to:Date|string|null; version:number; created_at:Date|string; created_by:string;
+};
+const optionalIso = (value: Date|string|null): string|undefined => value == null ? undefined : iso(value);
+function mapLegalEntity(row:DbLegalEntity):LegalEntity {
+  return {id:row.id,institutionId:row.institution_id,registeredName:row.registered_name,entityType:row.entity_type,
+    registrationIdentifier:row.registration_identifier,registrationAuthority:row.registration_authority,
+    jurisdictionCode:row.jurisdiction_code,status:row.status,effectiveFrom:iso(row.effective_from),
+    ...(optionalIso(row.effective_to)?{effectiveTo:optionalIso(row.effective_to)}:{}),
+    createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),version:Number(row.version)};
+}
+function mapJurisdiction(row:DbJurisdiction):JurisdictionAssignment {
+  return {id:row.id,institutionId:row.institution_id,legalEntityId:row.legal_entity_id ?? undefined,
+    jurisdictionCode:row.jurisdiction_code,role:row.assignment_role,effectiveFrom:iso(row.effective_from),
+    ...(optionalIso(row.effective_to)?{effectiveTo:optionalIso(row.effective_to)}:{}),
+    reference:row.reference ?? undefined,createdAt:iso(row.created_at),createdBy:row.created_by};
+}
+function mapSetting(row:DbSetting):InstitutionalSetting {
+  return {id:row.id,institutionId:row.institution_id,key:row.setting_key,value:row.setting_value,
+    valueType:row.value_type,classification:row.classification,effectiveFrom:iso(row.effective_from),
+    ...(optionalIso(row.effective_to)?{effectiveTo:optionalIso(row.effective_to)}:{}),
+    version:Number(row.version),createdAt:iso(row.created_at),createdBy:row.created_by};
+}
+
+export class PostgresLegalEntityRepository implements LegalEntityRepository {
+  constructor(private readonly db:PgExecutionContext) {}
+  async create(entity:LegalEntity):Promise<LegalEntity> {
+    try {
+      const result=await this.db.query<DbLegalEntity>(
+        `INSERT INTO institution_core.legal_entities
+         (id,institution_id,registered_name,entity_type,registration_identifier,registration_authority,jurisdiction_code,status,effective_from,effective_to,version,created_at,updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        [entity.id,entity.institutionId,entity.registeredName,entity.entityType,entity.registrationIdentifier,entity.registrationAuthority,entity.jurisdictionCode,entity.status,entity.effectiveFrom,entity.effectiveTo ?? null,entity.version,entity.createdAt,entity.updatedAt]);
+      return mapLegalEntity(result.rows[0]!);
+    } catch(error) {
+      if(typeof error==="object" && error!==null && "code" in error && error.code==="23505") throw new ConflictError("Legal entity registration is already recorded for this jurisdiction and authority.");
+      throw error;
+    }
+  }
+  async list(institutionId:string):Promise<LegalEntity[]> {
+    const result=await this.db.query<DbLegalEntity>("SELECT * FROM institution_core.legal_entities WHERE institution_id=$1 ORDER BY registered_name,id",[institutionId]);
+    return result.rows.map(mapLegalEntity);
+  }
+  async findById(id:string,institutionId:string):Promise<LegalEntity|null> {
+    const result=await this.db.query<DbLegalEntity>("SELECT * FROM institution_core.legal_entities WHERE id=$1 AND institution_id=$2",[id,institutionId]);
+    return result.rows[0]?mapLegalEntity(result.rows[0]):null;
+  }
+}
+export class PostgresJurisdictionRepository implements JurisdictionRepository {
+  constructor(private readonly db:PgExecutionContext) {}
+  async add(assignment:JurisdictionAssignment):Promise<JurisdictionAssignment> {
+    const result=await this.db.query<DbJurisdiction>(
+      `INSERT INTO institution_core.jurisdiction_assignments
+       (id,institution_id,legal_entity_id,jurisdiction_code,assignment_role,effective_from,effective_to,reference,created_at,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [assignment.id,assignment.institutionId,assignment.legalEntityId ?? null,assignment.jurisdictionCode,assignment.role,assignment.effectiveFrom,assignment.effectiveTo ?? null,assignment.reference ?? null,assignment.createdAt,assignment.createdBy]);
+    return mapJurisdiction(result.rows[0]!);
+  }
+  async list(institutionId:string):Promise<JurisdictionAssignment[]> {
+    const result=await this.db.query<DbJurisdiction>("SELECT * FROM institution_core.jurisdiction_assignments WHERE institution_id=$1 ORDER BY effective_from DESC,id",[institutionId]);
+    return result.rows.map(mapJurisdiction);
+  }
+}
+export class PostgresSettingRepository implements SettingRepository {
+  constructor(private readonly db:PgExecutionContext) {}
+  async upsert(setting:InstitutionalSetting):Promise<InstitutionalSetting> {
+    // Close the previous effective version before inserting the replacement.
+    await this.db.query(
+      `UPDATE institution_core.settings SET effective_to=$3
+       WHERE institution_id=$1 AND setting_key=$2 AND effective_to IS NULL AND effective_from < $3`,
+      [setting.institutionId,setting.key,setting.effectiveFrom]);
+    const result=await this.db.query<DbSetting>(
+      `INSERT INTO institution_core.settings
+       (id,institution_id,setting_key,setting_value,value_type,classification,effective_from,effective_to,version,created_at,created_by)
+       VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [setting.id,setting.institutionId,setting.key,JSON.stringify(setting.value),setting.valueType,setting.classification,setting.effectiveFrom,setting.effectiveTo ?? null,setting.version,setting.createdAt,setting.createdBy]);
+    return mapSetting(result.rows[0]!);
+  }
+  async list(institutionId:string):Promise<InstitutionalSetting[]> {
+    const result=await this.db.query<DbSetting>("SELECT * FROM institution_core.settings WHERE institution_id=$1 ORDER BY setting_key,effective_from DESC,version DESC",[institutionId]);
+    return result.rows.map(mapSetting);
   }
 }
