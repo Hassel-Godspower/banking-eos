@@ -1,0 +1,27 @@
+# BE-001 Migration Operations
+
+## Migration identity and immutability
+- Migration IDs use the form `NNNN_lowercase_description`.
+- Applied migration files are immutable. Corrections must be new forward migrations.
+- The deployment build computes a SHA-256 checksum over the exact UTF-8 bytes of each SQL file and passes it as `SqlMigration.checksum`.
+- Supply migrations in ascending ID order to `runMigrations(pool, migrations)`.
+- The runner uses a PostgreSQL advisory lock and records each successful migration in `public.banking_eos_schema_migrations`.
+- Each migration and its ledger insert execute in one transaction. A checksum mismatch stops startup; never edit an applied migration to resolve it.
+
+## Runtime wiring
+Create one `PgExecutionContext` per application process/pool, then share it with:
+- `PostgresInstitutionRepository`
+- `PostgresAuditAdapter`
+- `PostgresEventOutboxAdapter`
+- `PostgresUnitOfWork`
+
+The service must receive the same repository, audit, outbox and unit-of-work instances. The execution context routes adapter SQL to the transaction client while a unit of work is active. Do not create separate execution contexts for these adapters.
+
+## Database roles
+Use a dedicated migration role for schema changes and a restricted runtime role for application traffic. Grant the runtime role only the schema/table operations needed by enabled engine features. Audit mutation is blocked by a database trigger and PUBLIC UPDATE/DELETE/TRUNCATE revocation; retain independent, access-controlled audit exports for tamper evidence and recovery.
+
+## Operations
+- Apply migrations in a staging environment before production.
+- Back up the database and verify restore before schema upgrades.
+- Monitor migration duration, lock waits, connection failures and migration-ledger state.
+- Do not automatically roll back destructive schema changes; use forward corrective migrations and a tested recovery plan.
