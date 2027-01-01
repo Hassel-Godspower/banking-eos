@@ -35,5 +35,11 @@
 - Generated OpenAPI conformance tests, full integration tests, security tests and performance tests.
 - Backup/restore and upgrade/rollback verification in representative customer environments.
 
+## Acceptance and security gate framework
+- `ACCEPTANCE-GATES.md` defines G0-G15 with measurable evidence requirements.
+- `SECURITY-TEST-PLAN.md` defines trust boundaries and 20 required abuse cases.
+- `RELEASE-EVIDENCE-TEMPLATE.md` records candidate identity, gate status, artefacts and independent approvals.
+- Current CI verifies typecheck and unit tests only. PostgreSQL integration, production identity, API, outbox, security, resilience and deployment gates are NOT RUN until their evidence is produced.
+
 ## Release gate
 Do not deploy this slice as a production banking system. The governance commands and persistence adapters are implemented as a foundation, but API execution, production identity/policy integration, outbox delivery, database integration validation and customer-environment release tests remain required.
