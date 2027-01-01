@@ -64,13 +64,20 @@ export class PostgresUnitOfWork implements UnitOfWork {
 export class PostgresInstitutionRepository implements InstitutionRepository {
   constructor(private readonly db: PgExecutionContext) {}
   async create(input: Institution): Promise<Institution> {
-    const result = await this.db.query<DbInstitution>(
-      `INSERT INTO institution_core.institutions
-       (id, code, legal_name, trading_name, institution_type, status, country_code, default_currency, default_time_zone, default_locale, version, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-      [input.id,input.code,input.legalName,input.tradingName ?? null,input.institutionType,input.status,input.countryCode,input.defaultCurrency,input.defaultTimeZone,input.defaultLocale,input.version,input.createdAt,input.updatedAt],
-    );
-    return mapInstitution(result.rows[0]!);
+    try {
+      const result = await this.db.query<DbInstitution>(
+        `INSERT INTO institution_core.institutions
+         (id, code, legal_name, trading_name, institution_type, status, country_code, default_currency, default_time_zone, default_locale, version, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        [input.id,input.code,input.legalName,input.tradingName ?? null,input.institutionType,input.status,input.countryCode,input.defaultCurrency,input.defaultTimeZone,input.defaultLocale,input.version,input.createdAt,input.updatedAt],
+      );
+      return mapInstitution(result.rows[0]!);
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+        throw new ConflictError("Institution code or identifier is already registered.");
+      }
+      throw error;
+    }
   }
   async findById(id: string, institutionScope: string): Promise<Institution | null> {
     const result = await this.db.query<DbInstitution>(
