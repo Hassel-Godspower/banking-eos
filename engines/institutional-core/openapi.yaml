@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: Banking EOS Institutional Core API
+  version: 1.0.0
+  description: Institution identity and operating-context API. Excludes core banking transaction processing.
+servers:
+  - url: /api/v1
+paths:
+  /institutions:
+    post:
+      operationId: createInstitution
+      summary: Create an institution in draft state
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInstitution'
+      responses:
+        '201': { description: Institution created }
+        '400': { description: Validation error }
+        '403': { description: Forbidden }
+        '409': { description: Duplicate institution code }
+  /institutions/{institutionId}:
+    get:
+      operationId: getInstitution
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.context.read
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Institution }
+        '404': { description: Not found in authorized institution scope }
+    patch:
+      operationId: updateInstitutionProfile
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.profile.update
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated institution }
+  /institutions/{institutionId}/lifecycle:
+    post:
+      operationId: changeInstitutionLifecycle
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.lifecycle.manage
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetStatus]
+              properties:
+                targetStatus:
+                  type: string
+                  enum: [configuring, active, suspended, deactivated]
+      responses:
+        '200': { description: Lifecycle updated }
+        '409': { description: Invalid transition }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateInstitution:
+      type: object
+      additionalProperties: false
+      required: [code, legalName, institutionType, countryCode, defaultCurrency, defaultTimeZone, defaultLocale]
+      properties:
+        code: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]+$' }
+        legalName: { type: string, minLength: 2, maxLength: 240 }
+        tradingName: { type: string, maxLength: 240 }
+        institutionType: { type: string, minLength: 1, maxLength: 80 }
+        countryCode: { type: string, pattern: '^[A-Za-z]{2}$' }
+        defaultCurrency: { type: string, pattern: '^[A-Za-z]{3}$' }
+        defaultTimeZone: { type: string, minLength: 1, maxLength: 100 }
+        defaultLocale: { type: string, minLength: 2, maxLength: 35 }
