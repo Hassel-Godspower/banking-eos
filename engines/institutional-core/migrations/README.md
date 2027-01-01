@@ -11,11 +11,14 @@
 ## Runtime wiring
 Create one `PgExecutionContext` per application process/pool, then share it with:
 - `PostgresInstitutionRepository`
+- `PostgresLegalEntityRepository`
+- `PostgresJurisdictionRepository`
+- `PostgresSettingRepository`
 - `PostgresAuditAdapter`
 - `PostgresEventOutboxAdapter`
 - `PostgresUnitOfWork`
 
-The service must receive the same repository, audit, outbox and unit-of-work instances. The execution context routes adapter SQL to the transaction client while a unit of work is active. Do not create separate execution contexts for these adapters.
+The service must receive the same repository, audit, outbox and unit-of-work instances. All setting revisions must be written inside the shared unit of work; the adapter takes a transaction-scoped advisory lock per institution and setting key. The execution context routes adapter SQL to the transaction client while a unit of work is active. Do not create separate execution contexts for these adapters.
 
 ## Database roles
 Use a dedicated migration role for schema changes and a restricted runtime role for application traffic. Grant the runtime role only the schema/table operations needed by enabled engine features. Audit mutation is blocked by a database trigger and PUBLIC UPDATE/DELETE/TRUNCATE revocation; retain independent, access-controlled audit exports for tamper evidence and recovery.
