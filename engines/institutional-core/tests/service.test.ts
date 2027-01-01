@@ -60,6 +60,17 @@ describe("InstitutionalCoreService", () => {
     await expect(service.createInstitution(actor, { ...input, defaultCurrency: "XYZ" })).rejects.toThrow(/Currency/);
     await expect(service.createInstitution(actor, { ...input, defaultTimeZone: "Mars/Olympus" })).rejects.toThrow(/time zone/);
   });
+  it("updates institution profile with optimistic versioning, audit and outbox", async () => {
+    const { service, repo, audit, outbox } = setup();
+    const created = await service.createInstitution(actor, input);
+    const updated = await service.updateInstitutionProfile(actor, created.id, { legalName: "HighValue Bank Group Plc" });
+    expect(updated.legalName).toBe("HighValue Bank Group Plc");
+    expect(updated.version).toBe(created.version + 1);
+    expect(repo.update).toHaveBeenCalledOnce();
+    expect(audit.record).toHaveBeenCalledTimes(2);
+    expect(outbox.append).toHaveBeenCalledTimes(2);
+  });
+
   it("does not allow activation directly from draft", async () => {
     const { service } = setup();
     const created = await service.createInstitution(actor, input);
