@@ -41,4 +41,7 @@ $$;
 CREATE TRIGGER audit_events_append_only
   BEFORE UPDATE OR DELETE ON institution_core.audit_events
   FOR EACH ROW EXECUTE FUNCTION institution_core.reject_audit_mutation();
+CREATE TRIGGER audit_events_no_truncate
+  BEFORE TRUNCATE ON institution_core.audit_events
+  FOR EACH STATEMENT EXECUTE FUNCTION institution_core.reject_audit_mutation();
 REVOKE UPDATE, DELETE, TRUNCATE ON institution_core.audit_events FROM PUBLIC;
