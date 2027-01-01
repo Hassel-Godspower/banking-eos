@@ -37,6 +37,7 @@ function setup() {
     list: vi.fn(async (institutionId) => assignments.filter(x => x.institutionId === institutionId)),
   };
   const settings: SettingRepository = {
+    lock: vi.fn(async () => undefined),
     upsert: vi.fn(async (v) => { settingRows.push(v); return v; }),
     list: vi.fn(async (institutionId) => settingRows.filter(x => x.institutionId === institutionId)),
   };
