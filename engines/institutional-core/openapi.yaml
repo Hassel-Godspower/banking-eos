@@ -47,6 +47,97 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Updated institution }
+  /institutions/{institutionId}/legal-entities:
+    get:
+      operationId: listLegalEntities
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.context.read
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Legal entities in the institution scope }
+    post:
+      operationId: createLegalEntity
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.legal_entity.manage
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLegalEntity' }
+      responses:
+        '201': { description: Legal entity created in draft state }
+        '403': { description: Forbidden }
+        '404': { description: Institution not found in authorized scope }
+        '409': { description: Registration already exists }
+  /institutions/{institutionId}/jurisdiction-assignments:
+    get:
+      operationId: listJurisdictionAssignments
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.context.read
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Effective-dated jurisdiction assignments }
+    post:
+      operationId: addJurisdictionAssignment
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.jurisdiction.manage
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddJurisdictionAssignment' }
+      responses:
+        '201': { description: Jurisdiction assignment created }
+        '403': { description: Forbidden }
+        '404': { description: Institution or legal entity not found in scope }
+  /institutions/{institutionId}/settings:
+    get:
+      operationId: listInstitutionalSettings
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.context.read
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Versioned institutional settings }
+    put:
+      operationId: setInstitutionalSetting
+      security: [{ bearerAuth: [] }]
+      x-required-permission: institution.settings.manage
+      parameters:
+        - in: path
+          name: institutionId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetInstitutionalSetting' }
+      responses:
+        '200': { description: New effective-dated setting version }
+        '403': { description: Forbidden }
+        '409': { description: Effective-date conflict }
   /institutions/{institutionId}/lifecycle:
     post:
       operationId: changeInstitutionLifecycle
@@ -78,6 +169,49 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CreateLegalEntity:
+      type: object
+      additionalProperties: false
+      required: [registeredName, entityType, registrationIdentifier, registrationAuthority, jurisdictionCode, effectiveFrom]
+      properties:
+        registeredName: { type: string, minLength: 2, maxLength: 240 }
+        entityType: { type: string, minLength: 1, maxLength: 80 }
+        registrationIdentifier: { type: string, minLength: 1, maxLength: 160 }
+        registrationAuthority: { type: string, minLength: 1, maxLength: 160 }
+        jurisdictionCode: { type: string, minLength: 2, maxLength: 16 }
+        effectiveFrom: { type: string, format: date }
+    AddJurisdictionAssignment:
+      type: object
+      additionalProperties: false
+      required: [jurisdictionCode, role, effectiveFrom]
+      properties:
+        legalEntityId: { type: string }
+        jurisdictionCode: { type: string, minLength: 2, maxLength: 16 }
+        role: { type: string, enum: [incorporation, licensing, operation, data_residency, regulatory_reporting] }
+        effectiveFrom: { type: string, format: date }
+        reference: { type: string, maxLength: 240 }
+    SetInstitutionalSetting:
+      type: object
+      additionalProperties: false
+      required: [key, value, valueType, classification, effectiveFrom]
+      properties:
+        key: { type: string, minLength: 2, maxLength: 160, pattern: '^[a-z][a-z0-9_.-]+      type: object
+      additionalProperties: false
+      required: [code, legalName, institutionType, countryCode, defaultCurrency, defaultTimeZone, defaultLocale]
+      properties:
+        code: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]+$' }
+        legalName: { type: string, minLength: 2, maxLength: 240 }
+        tradingName: { type: string, maxLength: 240 }
+        institutionType: { type: string, minLength: 1, maxLength: 80 }
+        countryCode: { type: string, pattern: '^[A-Za-z]{2}$' }
+        defaultCurrency: { type: string, pattern: '^[A-Za-z]{3}$' }
+        defaultTimeZone: { type: string, minLength: 1, maxLength: 100 }
+        defaultLocale: { type: string, minLength: 2, maxLength: 35 }
+ }
+        value: {}
+        valueType: { type: string, enum: [string, number, boolean, json] }
+        classification: { type: string, enum: [public, internal, confidential, restricted] }
+        effectiveFrom: { type: string, format: date-time }
     CreateInstitution:
       type: object
       additionalProperties: false
