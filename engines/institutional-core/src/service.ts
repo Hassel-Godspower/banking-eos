@@ -1,5 +1,5 @@
-import type { ActorContext, CreateInstitutionInput, Institution, InstitutionStatus } from "./domain.js";
-import type { InstitutionRepository, IdGenerator, Clock, AuthorizationPort, AuditPort, EventOutbox, UnitOfWork } from "./ports.js";
+import type { ActorContext, CreateInstitutionInput, Institution, InstitutionStatus, LegalEntity, CreateLegalEntityInput, JurisdictionAssignment, AddJurisdictionAssignmentInput, InstitutionalSetting, SetInstitutionalSettingInput } from "./domain.js";
+import type { InstitutionRepository, LegalEntityRepository, JurisdictionRepository, SettingRepository, IdGenerator, Clock, AuthorizationPort, AuditPort, EventOutbox, UnitOfWork } from "./ports.js";
 import { ConflictError, NotFoundError, ValidationError, InvalidStateTransitionError } from "./errors.js";
 
 const CODE = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
