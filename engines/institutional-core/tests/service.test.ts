@@ -59,7 +59,7 @@ describe("InstitutionalCoreService", () => {
     const { service } = setup();
     await expect(service.createInstitution(actor, { ...input, countryCode: "XX" })).rejects.toThrow(/Country/);
     await expect(service.createInstitution(actor, { ...input, defaultCurrency: "XYZ" })).rejects.toThrow(/Currency/);
-    await expect(service.createInstitution(actor, { ...input, defaultTimeZone: "Mars/Olympus" })).rejects.toThrow(/time zone/);
+    await expect(service.createInstitution(actor, { ...input, defaultTimeZone: "Mars/Olympus" })).rejects.toThrow(/time zone/i);
   });
   it("updates institution profile with optimistic versioning, audit and outbox", async () => {
     const { service, repo, audit, outbox } = setup();
