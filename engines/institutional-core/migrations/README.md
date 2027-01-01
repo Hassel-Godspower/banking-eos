@@ -45,3 +45,11 @@ Use a dedicated migration role for schema changes and a restricted runtime role 
 - The outbox worker can update only delivery metadata columns, not event identity or payload.
 - Audit export is read-only. The export service must separately record export activity.
 - Review grants against the exact enabled module set and test effective privileges using the actual login roles before release.
+
+## 0005 — Tenant-scoped registration identity and trigger privileges
+- Replaces the original global legal-registration uniqueness rule with institution-scoped uniqueness. Different institutions may legitimately hold matching jurisdiction/authority/registration identifiers.
+- Discovers the legacy unique constraint by its definition, avoiding dependence on PostgreSQL's truncated generated constraint name.
+- Marks revision-capture and append-only guard trigger functions SECURITY DEFINER with a fixed search_path. This permits ordinary runtime updates to invoke protected history triggers without granting the runtime role direct write access to revision tables.
+- Revokes PUBLIC execution on the internal trigger functions.
+- The integration suite verifies cross-institution identifier reuse and runtime update/history behavior under SET ROLE.
+
