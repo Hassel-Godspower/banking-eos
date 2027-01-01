@@ -1,4 +1,7 @@
-import type { ActorContext, Institution, LegalEntity, CreateInstitutionInput, JurisdictionAssignment, InstitutionalSetting } from "./domain.js";
+import type {
+  ActorContext, Institution, LegalEntity, CreateInstitutionInput, JurisdictionAssignment,
+  InstitutionalSetting,
+} from "./domain.js";
 
 export interface InstitutionRepository {
   create(input: Institution): Promise<Institution>;
@@ -30,10 +33,5 @@ export interface AuditPort {
 export interface EventOutbox {
   append(event: { id: string; type: string; version: 1; institutionId: string; aggregateId: string; occurredAt: string; actorId: string; correlationId: string; payload: Record<string, unknown> }): Promise<void>;
 }
-export interface UnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-export interface CreateInstitutionCommand {
-  actor: ActorContext;
-  input: CreateInstitutionInput;
-}
+export interface UnitOfWork { run<T>(work: () => Promise<T>): Promise<T>; }
+export interface CreateInstitutionCommand { actor: ActorContext; input: CreateInstitutionInput; }
