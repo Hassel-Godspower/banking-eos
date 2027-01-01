@@ -30,3 +30,15 @@ CREATE TABLE institution_core.event_outbox (
 );
 CREATE INDEX event_outbox_pending_idx ON institution_core.event_outbox(created_at) WHERE published_at IS NULL;
 CREATE INDEX event_outbox_aggregate_idx ON institution_core.event_outbox(aggregate_id, occurred_at);
+
+-- Protect audit evidence from ordinary application-level mutation.
+CREATE OR REPLACE FUNCTION institution_core.reject_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_events is append-only' USING ERRCODE = '55000';
+END;
+$$;
+CREATE TRIGGER audit_events_append_only
+  BEFORE UPDATE OR DELETE ON institution_core.audit_events
+  FOR EACH ROW EXECUTE FUNCTION institution_core.reject_audit_mutation();
+REVOKE UPDATE, DELETE, TRUNCATE ON institution_core.audit_events FROM PUBLIC;
