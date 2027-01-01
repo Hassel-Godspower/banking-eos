@@ -1,0 +1,10 @@
+{
+  "name": "banking-eos",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "test:be-001": "pnpm --dir engines/institutional-core test",
+    "typecheck:be-001": "pnpm --dir engines/institutional-core typecheck"
+  }
+}
