@@ -115,7 +115,8 @@ describe("InstitutionalCoreService", () => {
       key: "security.mfa_required", value: "yes", valueType: "boolean",
       classification: "restricted", effectiveFrom: "2027-02-01T00:00:00.000Z",
     })).rejects.toThrow(/does not match/);
-    expect(settings.lock).toHaveBeenCalledWith(created.id, "security.mfa_required");\n    expect(settings.upsert).toHaveBeenCalledOnce();
+    expect(settings.lock).toHaveBeenCalledWith(created.id, "security.mfa_required");
+    expect(settings.upsert).toHaveBeenCalledOnce();
   });
 
   it("enforces institution scope on reads", async () => {
