@@ -106,6 +106,7 @@ The adapter is customer code and must be reviewed, tested and deployed by the in
 Set the following environment variables through the customer's secret manager or service manager:
 
 - `DATABASE_URL`: runtime-role connection to the customer's database.
+- `BANKING_EOS_DATABASE_ROLE`: exact pre-created non-owner, non-BYPASSRLS runtime role to set transaction-locally.
 - `BANKING_EOS_BE004_ADAPTER`: absolute path to the reviewed adapter module.
 - `BANKING_EOS_HOST`: omit to bind to loopback (default `127.0.0.1`).
 - `PORT`: optional; defaults to `8787`.
@@ -123,6 +124,7 @@ pnpm start:customer
 The repository includes `engines/customer-provisioning/Dockerfile` and `docker-compose.customer.yml`. Supply these environment values through the customer's protected deployment environment. Set `DATABASE_URL` to the least-privilege runtime connection, and set `DATABASE_MIGRATION_URL` in the operator shell/secret manager to the separate migration identity:
 
 - `DATABASE_URL`
+- `BANKING_EOS_DATABASE_ROLE`: pre-created least-privilege PostgreSQL role.
 - `BANKING_EOS_ADAPTER_FILE`: host path to the reviewed BE-004 adapter.
 - `BANKING_EOS_DB_CA_FILE`: host path to the customer's database CA certificate.
 
