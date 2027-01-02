@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = resolve(import.meta.dirname ?? process.cwd(), "../console");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../console");
 
 describe("customer installer console assets", () => {
   it("provides a same-origin configuration workflow without third-party scripts", async () => {
@@ -13,8 +14,8 @@ describe("customer installer console assets", () => {
     expect(html).toContain('id="accessToken" type="password"');
     expect(js).toContain("/api/installer/v1/institutions/");
     expect(js).toContain("credentials: \"omit\"");
-    expect(js).toContain("Save configuration draft");
-    expect(js).toContain("Approve saved revision");
+    expect(html).toContain("Save configuration draft");
+    expect(html).toContain("Approve saved revision");
     expect(js).not.toMatch(/localStorage|sessionStorage|document\.cookie|XMLHttpRequest|WebSocket/);
     expect(html).not.toMatch(/https?:\/\//);
   });
