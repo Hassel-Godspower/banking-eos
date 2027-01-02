@@ -15,12 +15,25 @@ if (!adapterPath) throw new Error("BANKING_EOS_BE004_ADAPTER must point to the c
 const parsed = new URL(connectionString);
 if (!["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error("DATABASE_URL must use PostgreSQL.");
 const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
-if (process.env.PGSSLMODE === "disable" && !local) throw new Error("TLS may only be disabled for a loopback database.");
-const ssl = local || process.env.PGSSLMODE === "disable"
-  ? false
-  : { rejectUnauthorized: true, ...(process.env.PGSSLROOTCERT ? { ca: await (await import("node:fs/promises")).readFile(process.env.PGSSLROOTCERT, "utf8") } : {}) };
+const urlMode = parsed.searchParams.get("sslmode");
+const sslMode = process.env.PGSSLMODE ?? urlMode ?? (local ? "disable" : "verify-full");
+if (!["disable", "require", "verify-ca", "verify-full"].includes(sslMode)) throw new Error("Use PGSSLMODE=disable only for loopback, or require/verify-ca/verify-full for TLS.");
+if (!local && sslMode === "disable") throw new Error("TLS cannot be disabled for a non-loopback database host.");
+const caPath = process.env.PGSSLROOTCERT ?? parsed.searchParams.get("sslrootcert");
+const certPath = process.env.PGSSLCERT ?? parsed.searchParams.get("sslcert");
+const keyPath = process.env.PGSSLKEY ?? parsed.searchParams.get("sslkey");
+if (sslMode === "disable" && (caPath || certPath || keyPath)) throw new Error("Client TLS certificate options cannot be combined with PGSSLMODE=disable.");
+const safeUrl = new URL(connectionString);
+for (const key of ["sslmode", "sslrootcert", "sslcert", "sslkey"]) safeUrl.searchParams.delete(key);
+const fs = await import("node:fs/promises");
+const ssl = sslMode === "disable" ? false : {
+  rejectUnauthorized: true,
+  ...(caPath ? { ca: await fs.readFile(caPath, "utf8") } : {}),
+  ...(certPath ? { cert: await fs.readFile(certPath, "utf8") } : {}),
+  ...(keyPath ? { key: await fs.readFile(keyPath, "utf8") } : {}),
+};
 
-const pool = new Pool({ connectionString, ssl, max: 10, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
+const pool = new Pool({ connectionString: safeUrl.toString(), ssl, max: 10, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
 try {
   await pool.query("SELECT 1");
   const adapterModule = await import(pathToFileURL(resolve(process.cwd(), adapterPath)).href);
