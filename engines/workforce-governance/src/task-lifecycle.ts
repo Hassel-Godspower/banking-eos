@@ -8,7 +8,6 @@ export interface SopRevisionSource{getRevision(input:{institutionId:string;sopId
 export interface TaskLifecycleStore{
  getTask(input:{institutionId:string;taskId:string}):Promise<SopTaskOccurrence|null>;
  listTasks(input:{institutionId:string;employeeId?:string;supervisorId?:string;state?:SopTaskOccurrence["state"];limit:number}):Promise<SopTaskOccurrence[]>;
- listTasks(input:{institutionId:string;employeeId?:string;supervisorId?:string;state?:SopTaskOccurrence["state"];limit:number}):Promise<SopTaskOccurrence[]>;
  transition(input:{institutionId:string;taskId:string;expectedState:SopTaskOccurrence["state"];next:SopTaskOccurrence;eventType:"task.submitted"|"task.confirmed"|"task.returned";actorType:"employee"|"supervisor";actorId:string;occurredAt:string;correlationId:string;payload:Record<string,unknown>}):Promise<"updated"|"conflict">;
 }
 const id=(v:string)=>/^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/.test(v);
@@ -21,16 +20,6 @@ export class WorkforceTaskCommandService{
   if(!task||task.institutionId!==p.institutionId)throw Error("Task not found.");
   if(!await this.auth.authorize({principal:p,action,task}))throw Error("BE-004 authorization denied this task action.");
   return task;
- }
- async listMyTasks(p:WorkforcePrincipal,limit=50){
-  if(!Number.isInteger(limit)||limit<1||limit>100)throw Error("Task list limit must be between 1 and 100.");
-  const tasks=await this.store.listTasks({institutionId:p.institutionId,employeeId:p.actorId,limit});
-  const allowed:SopTaskOccurrence[]=[];for(const task of tasks){if(task.institutionId!==p.institutionId||task.employeeId!==p.actorId)continue;if(await this.auth.authorize({principal:p,action:"workforce.task.read.own",task}))allowed.push(task)}return allowed;
- }
- async listReviewQueue(p:WorkforcePrincipal,limit=50){
-  if(!Number.isInteger(limit)||limit<1||limit>100)throw Error("Task list limit must be between 1 and 100.");
-  const tasks=await this.store.listTasks({institutionId:p.institutionId,supervisorId:p.actorId,state:"submitted",limit});
-  const allowed:SopTaskOccurrence[]=[];for(const task of tasks){if(task.institutionId!==p.institutionId||task.supervisorId!==p.actorId||task.state!=="submitted"||task.employeeId===p.actorId)continue;if(await this.auth.authorize({principal:p,action:"workforce.task.review.team",task}))allowed.push(task)}return allowed;
  }
  async listMyTasks(p:WorkforcePrincipal,limit=50){
   if(!Number.isInteger(limit)||limit<1||limit>100)throw Error("Task list limit must be between 1 and 100.");
