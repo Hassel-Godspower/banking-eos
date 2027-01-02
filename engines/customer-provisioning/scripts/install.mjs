@@ -45,10 +45,23 @@ if (!connectionString) {
 
   if (!process.exitCode) {
     const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
-    const ssl = local || process.env.PGSSLMODE === "disable"
-      ? false
-      : { rejectUnauthorized: true, ...(process.env.PGSSLROOTCERT ? { ca: await readFile(process.env.PGSSLROOTCERT, "utf8") } : {}) };
-    const pool = new Pool({ connectionString, ssl, max: 2, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
+    const urlMode = parsed.searchParams.get("sslmode");
+    const sslMode = process.env.PGSSLMODE ?? urlMode ?? (local ? "disable" : "verify-full");
+    if (!["disable", "require", "verify-ca", "verify-full"].includes(sslMode)) throw new Error("Use PGSSLMODE=disable only for loopback, or require/verify-ca/verify-full for TLS.");
+    if (!local && sslMode === "disable") throw new Error("TLS cannot be disabled for a non-loopback database host.");
+    const caPath = process.env.PGSSLROOTCERT ?? parsed.searchParams.get("sslrootcert");
+    const certPath = process.env.PGSSLCERT ?? parsed.searchParams.get("sslcert");
+    const keyPath = process.env.PGSSLKEY ?? parsed.searchParams.get("sslkey");
+    if (sslMode === "disable" && (caPath || certPath || keyPath)) throw new Error("Client TLS certificate options cannot be combined with PGSSLMODE=disable.");
+    const safeUrl = new URL(connectionString);
+    for (const key of ["sslmode", "sslrootcert", "sslcert", "sslkey"]) safeUrl.searchParams.delete(key);
+    const ssl = sslMode === "disable" ? false : {
+      rejectUnauthorized: true,
+      ...(caPath ? { ca: await readFile(caPath, "utf8") } : {}),
+      ...(certPath ? { cert: await readFile(certPath, "utf8") } : {}),
+      ...(keyPath ? { key: await readFile(keyPath, "utf8") } : {}),
+    };
+    const pool = new Pool({ connectionString: safeUrl.toString(), ssl, max: 2, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
     let client;
     try {
       client = await pool.connect();
