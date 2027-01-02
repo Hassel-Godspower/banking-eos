@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import type {EvidenceReference,WorkforcePrincipal} from "./task-lifecycle.js";
 import {WorkforceTaskCommandService} from "./task-lifecycle.js";
 
@@ -17,7 +18,7 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&
 const errorMessage=(e:unknown)=>e instanceof Error?e.message:"";
 function mapError(e:unknown):WorkforceHttpResponse{
  const m=errorMessage(e);
- if(m.includes("authorization denied"))return{status:403,body:{error:"forbidden"}};
+ if(m.includes("authorization denied")||m.includes("Only the assigned employee")||m.includes("Only the currently authorized assigned supervisor"))return{status:403,body:{error:"forbidden"}};
  if(m==="Task not found.")return{status:404,body:{error:"not_found"}};
  if(m.includes("conflict"))return{status:409,body:{error:"conflict"}};
  if(/required|invalid|Only |must |cannot |not submittable|not be reviewed|unavailable|evidence policy|reason|SOP steps|unknown SOP/i.test(m))return{status:400,body:{error:"invalid_request",message:m}};
@@ -25,7 +26,7 @@ function mapError(e:unknown):WorkforceHttpResponse{
 }
 export function createWorkforceTaskHttpHandler(options:WorkforceHttpOptions){
  const now=options.now??(()=>new Date().toISOString());
- const correlationId=options.correlationId??(()=> "wf_"+crypto.randomUUID().replace(/-/g,""));
+ const correlationId=options.correlationId??(()=> "wf_"+randomUUID().replace(/-/g,""));
  return async(request:WorkforceHttpRequest):Promise<WorkforceHttpResponse>=>{
   try{
    const principal=await options.sessions.resolvePrincipal({session:request.session});
