@@ -16,10 +16,17 @@ const digest = (value: unknown): string =>
 type OperationRow = { plan_digest: string; institution_id: string };
 type StepRow = { state: "pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal" };
 
+export interface InstitutionConfigurationDraftRef {
+  institutionId: string;
+  revision: number;
+  contentDigest: string;
+  schemaVersion: string;
+}
+
 export interface InstitutionConfigurationRegistry {
   saveDraft(input: {
     institutionId: string; revision: number; schemaVersion: string; content: unknown; createdBy: string;
-  }): Promise<InstitutionConfigurationRef>;
+  }): Promise<InstitutionConfigurationDraftRef>;
   approve(input: { institutionId: string; revision: number; actorId: string; approvedAt: string }): Promise<InstitutionConfigurationRef>;
   getApproved(institutionId: string, revision: number): Promise<{ ref: InstitutionConfigurationRef; content: unknown } | null>;
 }
@@ -30,7 +37,7 @@ export class PostgresInstitutionConfigurationRegistry implements InstitutionConf
 
   async saveDraft(input: {
     institutionId: string; revision: number; schemaVersion: string; content: unknown; createdBy: string;
-  }): Promise<InstitutionConfigurationRef> {
+  }): Promise<InstitutionConfigurationDraftRef> {
     if (!input.institutionId.trim() || !input.createdBy.trim() || !Number.isInteger(input.revision) || input.revision < 1) {
       throw new Error("A valid institution, creator and positive revision are required.");
     }
@@ -41,10 +48,7 @@ export class PostgresInstitutionConfigurationRegistry implements InstitutionConf
        VALUES ($1,$2,$3,$4::jsonb,$5,'draft',$6)`,
       [input.institutionId, input.revision, input.schemaVersion, JSON.stringify(input.content), contentDigest, input.createdBy],
     );
-    return {
-      institutionId: input.institutionId, revision: input.revision, contentDigest,
-      schemaVersion: input.schemaVersion, approvedBy: "", approvedAt: "",
-    };
+    return { institutionId: input.institutionId, revision: input.revision, contentDigest, schemaVersion: input.schemaVersion };
   }
 
   async approve(input: { institutionId: string; revision: number; actorId: string; approvedAt: string }): Promise<InstitutionConfigurationRef> {
