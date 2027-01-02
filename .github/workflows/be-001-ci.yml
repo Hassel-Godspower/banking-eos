@@ -4,6 +4,9 @@ on:
     paths:
       - "engines/institutional-core/**"
       - "engines/customer-provisioning/**"
+      - "experience-centre/**"
+      - "scripts/validate-experience-centre.mjs"
+      - "docs/EXPERIENCE-CENTRE.md"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
       - "pnpm-workspace.yaml"
@@ -48,6 +51,8 @@ jobs:
         env:
           BE001_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
       - run: pnpm test:be-001
+      - name: Validate Experience Centre
+        run: pnpm test:experience-centre
       - name: PostgreSQL integration and integrity gates
         run: pnpm --dir engines/institutional-core test:integration
         env:
