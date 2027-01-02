@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AuditContext, AuthorizationBoundary, InstitutionConfigurationRef, ProvisioningAuditSink, ProvisioningPlan } from "./index.js";
 import { createInstitutionProvisioningPlan, validateInstitutionSetup, type InstitutionSetup } from "./institution-setup.js";
 import type { InstitutionConfigurationRegistry, InstitutionConfigurationDraftRef } from "./postgres-store.js";
@@ -69,6 +70,16 @@ export class InstitutionInstallerService {
       actorId: actor.actorId, institutionId, action: "institution.configuration.approve",
       resourceId: String(revision),
     });
+    const draft = await this.configurations.getDraft(institutionId, revision);
+    if (!draft) throw new Error("Configuration draft was not found in the authorized institution scope.");
+    const validation = validateInstitutionSetup(draft.content);
+    if (!validation.valid) throw new Error("Configuration draft failed validation and cannot be approved.");
+    const setup = draft.content as InstitutionSetup;
+    if (setup.institutionId !== institutionId || setup.schemaVersion !== draft.schemaVersion) {
+      throw new Error("Configuration draft scope or schema metadata mismatch.");
+    }
+    const currentDigest = createHash("sha256").update(JSON.stringify(draft.content), "utf8").digest("hex");
+    if (currentDigest !== draft.contentDigest) throw new Error("Configuration draft integrity check failed.");
     const approved = await this.configurations.approve({
       institutionId, revision, actorId: actor.actorId, approvedAt: actor.occurredAt,
     });
