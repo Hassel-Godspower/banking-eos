@@ -46,7 +46,7 @@ export interface ExternalStepApprovalResolver {
 
 /** Safe default until a customer approval adapter has been configured. */
 export class DenyExternalStepApprovals implements ExternalStepApprovalResolver {
-  async getApprovedStepIds(): Promise<ReadonlySet<string>> { return new Set(); }
+  async getApprovedStepIds(_input: { institutionId: string; operationId: string }): Promise<ReadonlySet<string>> { return new Set(); }
 }
 
 /**
