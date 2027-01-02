@@ -59,6 +59,18 @@ describe("customer installer HTTP boundary", () => {
     expect(service.saveDraft).toHaveBeenCalledWith(actor, { institutionId: "bank-tenant-a", revision: 2, setup: {} });
   });
 
+  it("restores a saved configuration draft through the authenticated institution-scoped route", async () => {
+    const saved = { institutionId: "bank-tenant-a", revision: 3, schemaVersion: "1.0", contentDigest: "d".repeat(64), content: { institutionId: "bank-tenant-a" } };
+    const { base, service } = await start(true);
+    service.getDraft = vi.fn(async () => saved);
+    const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/configuration/3", {
+      headers: { authorization: "Bearer test-token" },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(saved);
+    expect(service.getDraft).toHaveBeenCalledWith(actor, "bank-tenant-a", 3);
+  });
+
   it("serves the self-hosted installer console from the same origin", async () => {
     const { base } = await start(false);
     const response = await fetch(base + "/installer");
