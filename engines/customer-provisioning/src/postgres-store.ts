@@ -167,8 +167,8 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
          RETURNING operation_id,plan_digest,institution_id
        ), inserted_steps AS (
          INSERT INTO customer_provisioning.provisioning_steps
-         (operation_id,step_id,idempotency_key,state)
-         SELECT io.operation_id, step.id, step."idempotencyKey", 'pending'
+         (operation_id,institution_id,step_id,idempotency_key,state)
+         SELECT io.operation_id, io.institution_id, step.id, step."idempotencyKey", 'pending'
          FROM inserted_operation io
          CROSS JOIN LATERAL jsonb_to_recordset($6::jsonb -> 'steps') AS step(id text, "idempotencyKey" text)
          RETURNING step_id
