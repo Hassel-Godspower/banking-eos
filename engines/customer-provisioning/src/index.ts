@@ -160,3 +160,5 @@ export * from "./orchestrator.js";
 export * from "./postgres-store.js";
 
 export * from "./institution-setup.js";
+
+export * from "./installer-service.js";
