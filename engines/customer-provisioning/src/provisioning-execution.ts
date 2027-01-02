@@ -42,11 +42,14 @@ export class RegisteredProvisioningStepExecutor implements ProvisioningStepExecu
 export interface ExternalStepApprovalResolver {
   /** Reads durable customer-approved evidence; never trusts step IDs supplied by the HTTP caller. */
   getApprovedStepIds(input: { institutionId: string; operationId: string }): Promise<ReadonlySet<string>>;
+  /** Re-check before each external step is claimed, so revocation blocks not-yet-started work. */
+  isStepApproved(input: { institutionId: string; operationId: string; stepId: string }): Promise<boolean>;
 }
 
 /** Safe default until a customer approval adapter has been configured. */
 export class DenyExternalStepApprovals implements ExternalStepApprovalResolver {
   async getApprovedStepIds(_input: { institutionId: string; operationId: string }): Promise<ReadonlySet<string>> { return new Set(); }
+  async isStepApproved(_input: { institutionId: string; operationId: string; stepId: string }): Promise<boolean> { return false; }
 }
 
 /**
@@ -81,6 +84,7 @@ export class ProvisioningExecutionService {
     }
     const result = await this.orchestrator.run(plan, actor, {
       approvedExternalStepIds,
+      isExternalStepApproved: stepId => this.approvals.isStepApproved({ institutionId, operationId, stepId }),
       ...(workerId ? { workerId } : {}),
     });
     await this.audit.record("institution.provisioning.execution-finished", actor, {
