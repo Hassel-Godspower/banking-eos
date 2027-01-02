@@ -51,6 +51,8 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
       - run: node --check engines/customer-provisioning/scripts/install.mjs
+      - name: Build customer-owned installer container
+        run: docker build -f engines/customer-provisioning/Dockerfile -t banking-eos-customer-installer:ci .
       - run: pnpm typecheck:be-001
       - run: pnpm typecheck:provisioning
       - run: pnpm test:provisioning
