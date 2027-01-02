@@ -29,8 +29,8 @@ export interface ProvisioningOperationStore {
   createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void>;
   /** Atomically claim a step using its idempotency key; concurrent workers must not both claim it. */
   claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number, lease: { workerId: string; leaseSeconds: number }): Promise<StepClaim>;
-  markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string, workerId?: string): Promise<void>;
-  markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId?: string): Promise<void>;
+  markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest: string | undefined, workerId: string): Promise<void>;
+  markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId: string): Promise<void>;
   markOperationState(institutionId: string, operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void>;
   getStepState(institutionId: string, operationId: string, stepId: string): Promise<"pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">;
 }
