@@ -89,12 +89,12 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       expect((await registry.getApproved(institutionId, 1))?.ref.contentDigest).toBe(draftDigest);
       const plan: ProvisioningPlan = { operationId, deploymentId: "deployment-" + randomUUID(), institutionId, configRevision: 1, steps: [step, { ...step, id: "recovery-step", idempotencyKey: "recovery-key-v1" }], plannedAt: new Date().toISOString(), requiresApproval: false };
       await store.createOrGet(plan, context);
-      await expect(store.claimStep("another-institution", operationId, step, 1)).rejects.toThrow("outside the institution scope");
+      await expect(store.claimStep("another-institution", operationId, step, 1, { workerId: "wrong-tenant-worker", leaseSeconds: 30 })).rejects.toThrow("outside the institution scope");
     });
 
     const claims = await Promise.all([
-      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1)),
-      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1)),
+      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-" + randomUUID(), leaseSeconds: 30 })),
+      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-" + randomUUID(), leaseSeconds: 30 })),
     ]);
     expect(claims.sort()).toEqual(["already-running", "claimed"]);
     await db.runInInstitutionScope(institutionId, async () => {
