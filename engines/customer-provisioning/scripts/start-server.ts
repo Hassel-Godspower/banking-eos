@@ -1,0 +1,60 @@
+import { Pool } from "pg";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+import {
+  InstitutionInstallerService, PostgresInstitutionConfigurationRegistry,
+  PostgresProvisioningOperationStore, PostgresProvisioningAuditSink, listenInstallerServer,
+  type InstallerRequestAuthenticator, type AuthorizationBoundary,
+} from "../src/index.js";
+
+const connectionString = process.env.DATABASE_URL;
+const adapterPath = process.env.BANKING_EOS_BE004_ADAPTER;
+if (!connectionString) throw new Error("DATABASE_URL is required.");
+if (!adapterPath) throw new Error("BANKING_EOS_BE004_ADAPTER must point to the customer's BE-004 adapter module.");
+
+const parsed = new URL(connectionString);
+if (!["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error("DATABASE_URL must use PostgreSQL.");
+const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+if (process.env.PGSSLMODE === "disable" && !local) throw new Error("TLS may only be disabled for a loopback database.");
+const ssl = local || process.env.PGSSLMODE === "disable"
+  ? false
+  : { rejectUnauthorized: true, ...(process.env.PGSSLROOTCERT ? { ca: await (await import("node:fs/promises")).readFile(process.env.PGSSLROOTCERT, "utf8") } : {}) };
+
+const pool = new Pool({ connectionString, ssl, max: 10, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
+try {
+  await pool.query("SELECT 1");
+  const adapterModule = await import(pathToFileURL(resolve(process.cwd(), adapterPath)).href);
+  if (typeof adapterModule.createInstallerAdapters !== "function") {
+    throw new Error("BE-004 adapter module must export createInstallerAdapters({ pool }).");
+  }
+  const adapters = await adapterModule.createInstallerAdapters({ pool }) as {
+    authenticator: InstallerRequestAuthenticator;
+    authorization: AuthorizationBoundary;
+  };
+  if (!adapters?.authenticator?.authenticate || !adapters?.authorization?.assertAllowed) {
+    throw new Error("BE-004 adapter must supply a verified bearer authenticator and authorization boundary.");
+  }
+
+  const service = new InstitutionInstallerService(
+    new PostgresInstitutionConfigurationRegistry(pool),
+    new PostgresProvisioningOperationStore(pool),
+    adapters.authorization,
+    new PostgresProvisioningAuditSink(pool),
+  );
+  const running = await listenInstallerServer({
+    service, authenticator: adapters.authenticator,
+    host: process.env.BANKING_EOS_HOST ?? "127.0.0.1",
+    port: process.env.PORT ? Number(process.env.PORT) : 8787,
+  });
+  process.stdout.write("Banking EOS installer listening on " + running.address.address + ":" + running.address.port + "\n");
+  const shutdown = async () => {
+    await running.close();
+    await pool.end();
+    process.exit(0);
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+} catch (error) {
+  await pool.end();
+  throw error;
+}
