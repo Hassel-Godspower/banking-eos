@@ -22,6 +22,8 @@ function canonicalJson(value: unknown): string {
 export const computeContentDigest = (value: unknown): string =>
   createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
 const digest = (value: unknown): string =>
+  createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
+const legacyDigest = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
 
 type OperationRow = { plan_digest: string; institution_id: string };
@@ -166,7 +168,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     if (!row) return null;
     const plan = typeof row.plan === "string" ? JSON.parse(row.plan) as ProvisioningPlan : row.plan;
     if (row.institution_id !== institutionId || plan.institutionId !== institutionId ||
-        plan.operationId !== operationId || digest(plan) !== row.plan_digest) {
+        plan.operationId !== operationId || (digest(plan) !== row.plan_digest && legacyDigest(plan) !== row.plan_digest)) {
       throw new Error("Stored provisioning plan integrity or institution scope check failed.");
     }
     return plan;
