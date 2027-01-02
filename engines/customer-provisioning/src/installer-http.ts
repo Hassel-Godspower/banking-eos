@@ -175,7 +175,8 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       if (match) {
         const institutionId = decodeURIComponent(match[1]);
         const operationId = decodeURIComponent(match[2]);
-        if (req.method === "GET" && !match[3]) {
+        const revokeApproval = Boolean(match[3]);
+        if (req.method === "GET" && !revokeApproval) {
           const records = await options.runInInstitutionScope(institutionId, () => options.externalApprovals.list(actor, institutionId, operationId));
           send(res, 200, { approvals: records }); return;
         }
@@ -183,7 +184,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
           const body = await jsonBody(req, limit);
           if (!Array.isArray(body.stepIds) || body.stepIds.some(id => typeof id !== "string")) throw new HttpFailure(400, "stepIds must be an array of external step IDs.");
           const records = await options.runInInstitutionScope(institutionId, () =>
-            match[3]
+            revokeApproval
               ? options.externalApprovals.revoke(actor, institutionId, operationId, body.stepIds as string[])
               : options.externalApprovals.approve(actor, institutionId, operationId, body.stepIds as string[]));
           send(res, 200, { approvals: records }); return;
