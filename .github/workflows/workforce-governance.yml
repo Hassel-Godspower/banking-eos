@@ -5,6 +5,7 @@ on:
     paths:
       - "engines/workforce-governance/**"
       - "docs/WORKFORCE-SCHEDULER.md"
+      - "docs/WORKFORCE-TASK-EXECUTION.md"
       - ".github/workflows/workforce-governance.yml"
   pull_request:
     paths:
