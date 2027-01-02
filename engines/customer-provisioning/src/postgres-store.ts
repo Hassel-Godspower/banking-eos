@@ -137,7 +137,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
   async claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim> {
     const claimed = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
-       SET state='running',attempt_count=$3,started_at=now(),updated_at=now(),error_code=NULL
+       SET state='running',attempt_count=$4,started_at=now(),updated_at=now(),error_code=NULL
        WHERE operation_id=$1 AND step_id=$3 AND state IN ('pending','failed-retryable')
          AND attempt_count = $4 - 1
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
