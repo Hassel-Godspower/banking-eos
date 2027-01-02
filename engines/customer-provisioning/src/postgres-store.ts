@@ -10,6 +10,16 @@ export interface ProvisioningPgQueryable {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<ProvisioningQueryResult<Row>>;
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(object[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+export const computeContentDigest = (value: unknown): string =>
+  createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
 const digest = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
 
@@ -42,7 +52,7 @@ export class PostgresInstitutionConfigurationRegistry implements InstitutionConf
     if (!input.institutionId.trim() || !input.createdBy.trim() || !Number.isInteger(input.revision) || input.revision < 1) {
       throw new Error("A valid institution, creator and positive revision are required.");
     }
-    const contentDigest = digest(input.content);
+    const contentDigest = computeContentDigest(input.content);
     await this.db.query(
       `INSERT INTO customer_provisioning.institution_config_revisions
        (institution_id,revision,schema_version,content,content_digest,status,created_by)
