@@ -33,6 +33,7 @@ Every candidate component must have a source-intake record, exact commit/version
 
 - **SOP scheduler:** `engines/workforce-governance/src/scheduler.ts` expands approved schedules into bounded, timezone-aware, idempotent employee tasks. See `docs/WORKFORCE-SCHEDULER.md`.
 - **SOP execution and review:** `task-lifecycle.ts` enforces employee submission, exact SOP-revision validation, BE-004 authorization adapter checks, supervisor confirmation/return and append-only PostgreSQL audit events. See `docs/WORKFORCE-TASK-EXECUTION.md`.
+- **Employee/supervisor HTTP boundary:** `http-adapter.ts` defines trusted-session task read, submission and review routes; PostgreSQL adapters set institution RLS context transaction-locally. See `docs/WORKFORCE-HTTP-ADAPTER.md`.
 - **SOP/KPI domain:** versioned SOPs, task occurrences, evidence metadata contracts and KPI assessment helpers. See `docs/WORKFORCE-SOP-KPI.md`.
 
 ## Initial documentation
