@@ -72,3 +72,18 @@ The customer database contains the institution configuration, operation records 
 ### Explicit boundary
 
 This release makes schema installation and the authenticated configuration/approval/plan/status API executable once the customer supplies its BE-004 authenticator/authorization adapter and customer-managed PostgreSQL connection. It does not yet execute infrastructure, identity-provider, core-banking or network changes; generate employee apps; create public links; or distribute a signed native installer. Provider executors, stale-worker lease recovery, approval evidence for external steps, hardened deployment packaging and customer-environment end-to-end security testing remain required before production acceptance.
+
+
+### Run the customer-hosted installer service
+
+After applying the database migrations and installing a reviewed customer BE-004 adapter module, start the service:
+
+```sh
+DATABASE_URL='postgresql://<runtime-user>:<password>@<customer-db-host>:5432/<database>' \
+BANKING_EOS_BE004_ADAPTER='/opt/banking-eos/adapters/be004-installer-adapter.mjs' \
+pnpm start:customer
+```
+
+The adapter module must export `createInstallerAdapters({ pool })` and return `authenticator.authenticate(request)` plus `authorization.assertAllowed({ actorId, institutionId, action, resourceId })`. The authenticator must verify the supplied Bearer token with BE-004 and derive all actor claims from verified credentials. Never trust actor IDs, institution IDs or permissions from request JSON or arbitrary headers.
+
+The console is available at `/installer` on the same customer-hosted origin. It keeps the short-lived bearer token in the current tab only, does not use browser storage or third-party scripts, and submits to same-origin API routes. Serve it only through the customer's TLS reverse proxy/private gateway. The service itself binds to loopback by default.
