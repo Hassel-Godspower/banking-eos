@@ -144,7 +144,7 @@ Open the customer-hosted URL at `https://<customer-hostname>/installer` through 
 2. Enter legal/display identity, type, jurisdiction and localisation.
 3. Define organisation units and parent-child hierarchy, role profiles and approved modules.
 4. Save the configuration draft. The API validates the payload and stores an immutable revision in the customer database.
-5. If you return later or refresh the console, enter the same revision number and choose **Load saved draft**. The server authorizes the read through BE-004, revalidates the stored content and verifies its canonical content digest before returning it.
+5. If you return later or refresh the console, enter the same revision number and choose **Load saved draft**. The server authorizes the read through BE-004, revalidates the stored content and verifies its canonical content digest before returning it. This also restores the approved state if the revision has already been approved, so you can continue to plan preparation.
 6. Review the revision and approve it using an actor authorized by BE-004. The server re-reads the persisted draft, revalidates it and verifies its canonical content digest before approval.
 7. Prepare the provisioning plan from the approved revision. Copy the returned operation ID into your institution's change record.
 8. To resume status review after a browser refresh, paste the saved operation ID into the Operation ID field and choose **Refresh operation status**.
