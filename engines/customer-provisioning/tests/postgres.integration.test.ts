@@ -195,6 +195,8 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       const created = await approvals.approve(context, institutionId, operationId, [externalStep.id]);
       expect(created[0]?.status).toBe("approved");
       expect(await store.getApprovedStepIds({ institutionId, operationId })).toEqual(new Set([externalStep.id]));
+      const crossTenant = await db.runInInstitutionScope("different-institution-" + randomUUID(), () => store.getApprovedStepIds({ institutionId, operationId }));
+      expect(crossTenant).toEqual(new Set());
       const revoked = await approvals.revoke(context, institutionId, operationId, [externalStep.id]);
       expect(revoked[0]?.status).toBe("revoked");
       expect(await store.getApprovedStepIds({ institutionId, operationId })).toEqual(new Set());
