@@ -30,6 +30,7 @@ export interface SopDefinition {
   effectiveUntil?: string;
   authoredBy: string;
   approvedBy?: string;
+  approvedAt?: string;
   status: "draft" | "published" | "retired";
 }
 export interface SopTaskOccurrence {
@@ -67,6 +68,9 @@ export interface KpiDefinition {
   upperBound?: number;
   period: "daily" | "weekly" | "monthly" | "quarterly";
   source: "manual-attested" | "system-integration";
+  authoredBy: string;
+  approvedBy?: string;
+  approvedAt?: string;
   status: "draft" | "published" | "retired";
 }
 export interface KpiObservation {
@@ -91,6 +95,33 @@ export interface KpiAssessment {
   attainmentPercent: number | null;
 }
 
+
+export function validateKpiDefinition(kpi: KpiDefinition): string[] {
+  const errors: string[] = [];
+  if (!id(kpi.institutionId) || !id(kpi.kpiId) || !id(kpi.departmentUnitId)) errors.push("KPI institution, ID and department scope are required.");
+  if (!Number.isSafeInteger(kpi.revision) || kpi.revision < 1) errors.push("KPI revision must be positive.");
+  if (!kpi.name.trim() || !kpi.unit.trim()) errors.push("KPI name and measurement unit are required.");
+  if (!kpi.applicableRoleProfileIds.length || !unique(kpi.applicableRoleProfileIds)) errors.push("KPI must target unique role profiles.");
+  if (!["higher-is-better", "lower-is-better", "target-range"].includes(kpi.direction)) errors.push("Unsupported KPI direction.");
+  if (!["sum", "average", "count", "latest", "percentage"].includes(kpi.aggregation)) errors.push("Unsupported KPI aggregation.");
+  if (!Number.isFinite(kpi.target)) errors.push("KPI target must be finite.");
+  if (!["daily", "weekly", "monthly", "quarterly"].includes(kpi.period)) errors.push("Unsupported KPI period.");
+  if (!["manual-attested", "system-integration"].includes(kpi.source)) errors.push("Unsupported KPI source.");
+  if (kpi.direction === "target-range" && (kpi.lowerBound === undefined || kpi.upperBound === undefined || !Number.isFinite(kpi.lowerBound) || !Number.isFinite(kpi.upperBound) || kpi.lowerBound > kpi.upperBound)) errors.push("Target-range KPI requires valid finite lower and upper bounds.");
+  if (kpi.status === "published" && (!kpi.approvedBy || kpi.approvedBy === kpi.authoredBy || !date(kpi.approvedAt))) errors.push("Published KPI requires a timestamped approval by someone other than its author.");
+  return errors;
+}
+
+export function validateKpiObservation(observation: KpiObservation): string[] {
+  const errors: string[] = [];
+  if (!id(observation.institutionId) || !id(observation.kpiId) || !id(observation.subjectEmployeeId)) errors.push("KPI observation scope is invalid.");
+  if (!Number.isSafeInteger(observation.revision) || observation.revision < 1) errors.push("KPI observation revision must be positive.");
+  if (!Number.isFinite(observation.value) || !date(observation.periodStart) || !date(observation.periodEnd) || Date.parse(observation.periodEnd) < Date.parse(observation.periodStart)) errors.push("KPI observation value or period is invalid.");
+  if (!id(observation.sourceRef) || !id(observation.recordedBy) || !date(observation.recordedAt)) errors.push("KPI observation provenance is required.");
+  if ((observation.attestedBy === undefined) !== (observation.attestedAt === undefined) || (observation.attestedAt !== undefined && !date(observation.attestedAt))) errors.push("KPI attestation actor and timestamp must be supplied together.");
+  return errors;
+}
+
 const id = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/.test(v);
 const date = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
 const unique = (values: string[]) => new Set(values).size === values.length;
@@ -108,7 +139,7 @@ export function validateSopDefinition(sop: SopDefinition): string[] {
   const stepIds = sop.steps.map(s => s.id);
   if (!unique(stepIds) || sop.steps.some(s => !id(s.id) || !s.title.trim() || !s.instruction.trim())) errors.push("SOP steps need unique IDs, titles and instructions.");
   if (!date(sop.effectiveFrom) || (sop.effectiveUntil && (!date(sop.effectiveUntil) || Date.parse(sop.effectiveUntil) <= Date.parse(sop.effectiveFrom)))) errors.push("SOP effective dates are invalid.");
-  if (sop.status === "published" && (!sop.approvedBy || sop.approvedBy === sop.authoredBy)) errors.push("Published SOP requires approval by someone other than its author.");
+  if (sop.status === "published" && (!sop.approvedBy || sop.approvedBy === sop.authoredBy || !date(sop.approvedAt))) errors.push("Published SOP requires a timestamped approval by someone other than its author.");
   return errors;
 }
 
@@ -162,6 +193,9 @@ export function reviewSopTask(input: {
 }
 
 export function assessKpi(definition: KpiDefinition, actual: number): KpiAssessment {
+  const definitionErrors = validateKpiDefinition(definition);
+  if (definitionErrors.length) throw new Error("Invalid KPI definition: " + definitionErrors.join(" "));
+  if (definition.status !== "published") throw new Error("Only a published KPI can be assessed.");
   if (!Number.isFinite(actual) || !Number.isFinite(definition.target)) throw new Error("KPI values must be finite numbers.");
   if (definition.direction === "target-range") {
     if (definition.lowerBound === undefined || definition.upperBound === undefined || definition.lowerBound > definition.upperBound) throw new Error("Target-range KPI requires valid lower and upper bounds.");
