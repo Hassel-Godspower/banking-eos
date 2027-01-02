@@ -51,7 +51,7 @@ describe("customer installer HTTP boundary", () => {
   it("derives actor scope from the verified authenticator, not request JSON", async () => {
     const { base, service } = await start(true);
     const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/configuration/drafts", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test-token" },
       body: JSON.stringify({ revision: 2, setup: {}, actorId: "attacker", institutionId: "bank-tenant-b" }),
     });
     expect(response.status).toBe(201);
