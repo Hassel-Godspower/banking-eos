@@ -19,6 +19,10 @@ describe("customer installer console assets", () => {
     expect(js).toContain("credentials: \"omit\"");
     expect(html).toContain("Save configuration draft");
     expect(html).toContain("Approve saved revision");
+    expect(html).toContain("Approve selected external steps");
+    expect(html).toContain("Revoke selected approvals");
+    expect(js).toContain("/approvals/revoke");
+    expect(js).toContain("refreshApprovalState");
     expect(js).not.toMatch(/localStorage|sessionStorage|document\.cookie|XMLHttpRequest|WebSocket/);
     expect(html).not.toMatch(/https?:\/\//);
   });
