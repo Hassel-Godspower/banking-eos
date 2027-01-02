@@ -5,6 +5,7 @@ import {
   InstitutionInstallerService, PostgresInstitutionConfigurationRegistry,
   PostgresProvisioningOperationStore, PostgresProvisioningAuditSink, PostgresProvisioningDatabase, listenInstallerServer,
   type InstallerRequestAuthenticator, type AuthorizationBoundary, type ProvisioningPgPool,
+  PostgresExternalStepApprovalStore, DurableExternalStepApprovalService,
 } from "../src/index.js";
 
 const connectionString = process.env.DATABASE_URL;
@@ -69,14 +70,18 @@ try {
     },
   };
   const db = new PostgresProvisioningDatabase(pgPool, { databaseRole });
+  const operations = new PostgresProvisioningOperationStore(db);
+  const audit = new PostgresProvisioningAuditSink(db);
   const service = new InstitutionInstallerService(
     new PostgresInstitutionConfigurationRegistry(db),
-    new PostgresProvisioningOperationStore(db),
+    operations,
     adapters.authorization,
-    new PostgresProvisioningAuditSink(db),
+    audit,
   );
+  const approvalStore = new PostgresExternalStepApprovalStore(db);
+  const externalApprovals = new DurableExternalStepApprovalService(db, operations, adapters.authorization, audit, approvalStore);
   const running = await listenInstallerServer({
-    service, authenticator: adapters.authenticator,
+    service, externalApprovals, authenticator: adapters.authenticator,
     runInInstitutionScope: (institutionId, work) => db.runInInstitutionScope(institutionId, work),
     host: process.env.BANKING_EOS_HOST ?? "127.0.0.1",
     port: process.env.PORT ? Number(process.env.PORT) : 8787,
