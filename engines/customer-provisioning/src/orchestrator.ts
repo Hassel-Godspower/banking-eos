@@ -177,11 +177,13 @@ export class ProvisioningOrchestrator {
 
       const controller = new AbortController();
       let timeout: ReturnType<typeof setTimeout> | undefined;
+      let timedOut = false;
       try {
         const output = await Promise.race([
           this.executor.execute({ plan, step: runnable, context, signal: controller.signal }),
           new Promise<never>((_, reject) => {
             timeout = setTimeout(() => {
+              timedOut = true;
               controller.abort(new Error("STEP_TIMEOUT"));
               reject(Object.assign(new Error("Provisioning step exceeded its configured timeout."), { name: "STEP_TIMEOUT" }));
             }, runnable.timeoutSeconds * 1000);
@@ -192,7 +194,7 @@ export class ProvisioningOrchestrator {
         completedStepIds.push(runnable.id);
         pending.delete(runnable.id);
       } catch (error) {
-        const errorCode = error instanceof Error ? error.name || "STEP_EXECUTION_FAILED" : "STEP_EXECUTION_FAILED";
+        const errorCode = timedOut ? "STEP_TIMEOUT" : error instanceof Error ? error.name || "STEP_EXECUTION_FAILED" : "STEP_EXECUTION_FAILED";
         const retryable = attempt < runnable.retry.maxAttempts;
         await this.store.markStepFailed(plan.institutionId, plan.operationId, runnable.id, errorCode, retryable, workerId);
         await this.store.markOperationState(plan.institutionId, plan.operationId, retryable ? "failed-retryable" : "failed-terminal");
