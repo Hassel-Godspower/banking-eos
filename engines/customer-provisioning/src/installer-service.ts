@@ -109,6 +109,7 @@ export class InstitutionInstallerService {
     if (!stored) throw new Error("An approved configuration revision is required before provisioning can be prepared.");
     const validation = validateInstitutionSetup(stored.content);
     if (!validation.valid) throw new Error("Stored institution configuration failed integrity validation.");
+    if (computeContentDigest(stored.content) !== stored.ref.contentDigest) throw new Error("Approved institution configuration integrity check failed.");
     const setup = stored.content as InstitutionSetup;
     if (setup.institutionId !== input.institutionId) throw new Error("Stored configuration institution scope mismatch.");
     const plan = createInstitutionProvisioningPlan({
