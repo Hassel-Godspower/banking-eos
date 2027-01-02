@@ -29,8 +29,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-          cache-dependency-path: engines/workforce-governance/pnpm-lock.yaml
       - name: Install isolated workforce package dependencies
         run: pnpm --dir engines/workforce-governance install --no-frozen-lockfile
       - name: Type-check workforce governance
