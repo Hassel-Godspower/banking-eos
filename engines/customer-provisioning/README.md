@@ -18,7 +18,7 @@ The orchestrator is deliberately provider-neutral. It does not itself install ho
 No secrets in manifests or generated bundles. No unpinned source. No automatic public exposure. Every external operation requires customer-authorized credentials and explicit policy. All generated artifacts are traceable to immutable inputs. AI output is untrusted and cannot change authority or policy.
 
 ## Status
-Foundation contracts and orchestration logic are implemented. Durable database adapters, installer packages, institutional configuration UI, isolated build runner, artifact signing, Cloudflare API adapter and end-to-end tests remain future work.
+Implemented foundation now includes PostgreSQL ICR/operation adapters, a customer-run schema installer, a customer-hosted authenticated HTTP API, a same-origin institution configuration console, persistent installer audit events, transaction-scoped tenant context and PostgreSQL RLS policies. Provider executors, application build runner, artifact signing, Cloudflare API adapter, external-system integrations and customer-environment end-to-end acceptance remain future work.
 
 ## PostgreSQL persistence adapter
 
