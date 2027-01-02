@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - "engines/institutional-core/**"
+      - "engines/customer-provisioning/**"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
       - "pnpm-workspace.yaml"
