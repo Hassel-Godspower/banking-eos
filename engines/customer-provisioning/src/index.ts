@@ -158,3 +158,5 @@ export function isLinkWithinTimeWindow(link: TemporalLinkRecord, now: Date = new
 
 export * from "./orchestrator.js";
 export * from "./postgres-store.js";
+
+export * from "./institution-setup.js";
