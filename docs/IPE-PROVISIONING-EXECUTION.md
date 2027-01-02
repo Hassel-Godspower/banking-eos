@@ -16,7 +16,7 @@ Status: execution foundation implemented; provider-specific production executors
 Migration `0004_provisioning_worker_leases.sql` adds a lease owner, expiry and heartbeat timestamp to each step.
 
 - A step can be claimed once while pending, or reclaimed after a running worker's lease expires.
-- Attempt counters are monotonic; a reclaimed step must use the next attempt number.
+- Attempt counters are monotonic and calculated independently per step; a resumed worker automatically uses the next attempt for each step. A step at its retry limit becomes terminal.
 - Only the current lease owner can mark a step succeeded or failed.
 - A worker execution deadline is bounded by the step's configured timeout. The executor receives an AbortSignal and must stop local work when aborted.
 - A step handler must make external calls idempotent using the supplied `idempotencyKey`. A timeout does not prove that a remote provider did not complete the request.
