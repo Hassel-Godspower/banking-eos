@@ -62,7 +62,7 @@ AI-generated suggestions are not executable handlers and cannot grant permission
 
 The execution service does not accept approved step IDs from a browser request. It queries an injected server-side approval resolver and checks that every approved ID belongs to an external-change step in the stored plan.
 
-The included `DenyExternalStepApprovals` is the safe default. Until the customer's durable approval registry and BE-004 approval workflow are connected, external identity-provider registration and integration registration remain blocked.
+Migration `0006_external_step_approvals.sql` adds a durable, institution-scoped approval table with operation/step foreign keys and forced RLS. `DurableExternalStepApprovalService` checks BE-004 actions `institution.provisioning.external-step.approve`, `institution.provisioning.external-step.revoke` and `institution.provisioning.approval.read`; it accepts only step IDs marked as external changes in the stored plan. Approval and revocation records are retained in the customer database. The worker uses `PostgresExternalStepApprovalStore` directly and reads only currently approved step IDs. The safe `DenyExternalStepApprovals` implementation remains available for deployments that intentionally disable approvals.
 
 ## Remaining production requirements
 
