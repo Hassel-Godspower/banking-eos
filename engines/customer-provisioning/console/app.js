@@ -67,10 +67,10 @@
       $("roles").value = JSON.stringify(value.roleProfiles, null, 2);
       $("modules").value = JSON.stringify(value.enabledModules, null, 2);
       state.revision = saved.revision;
-      state.approved = false;
-      $("approveDraft").disabled = false;
-      $("preparePlan").disabled = true;
-      setResult("Saved draft restored from your customer-managed database.\\nRevision: " + saved.revision + "\\nSHA-256 verified: " + saved.contentDigest, "success");
+      state.approved = saved.status === "approved";
+      $("approveDraft").disabled = state.approved;
+      $("preparePlan").disabled = !state.approved;
+      setResult((state.approved ? "Approved configuration restored" : "Saved draft restored") + " from your customer-managed database.\\nRevision: " + saved.revision + "\\nSHA-256 verified: " + saved.contentDigest + (state.approved ? "\\nApprover: " + saved.approvedBy : ""), "success");
     } catch (error) { setResult(error.message, "error"); }
   });
   $("approveDraft").addEventListener("click", async () => {
