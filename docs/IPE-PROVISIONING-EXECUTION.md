@@ -8,8 +8,10 @@ Status: execution foundation implemented; provider-specific production executors
 2. The installer prepares a dependency-ordered plan and persists its digest and steps in the customer's PostgreSQL database.
 3. A customer-managed worker calls `ProvisioningExecutionService.execute` using trusted actor context supplied by the BE-004 authentication/authorization integration.
 4. The service checks `institution.provisioning.execute` with BE-004, loads the plan within the institution-scoped database transaction, verifies the plan digest, and resolves external-change approvals from a server-side `ExternalStepApprovalResolver`.
-5. `ProvisioningOrchestrator` processes dependencies sequentially. It skips completed steps, refuses unapproved external changes, claims work using a database lease, and passes the stable idempotency key and an abort signal to the registered handler.
-6. Completion, failure, timeout and operation status are persisted in the customer's database.
+5. The customer starts the worker with `pnpm --filter @highvalue/banking-eos-customer-provisioning run:provisioning`, supplying the institution ID, operation ID and the customer's BE-004 adapter path through its environment.
+6. The worker loads the customer's durable approval resolver and exact registered handlers, then calls `ProvisioningExecutionService` under the institution-scoped database transaction.
+7. `ProvisioningOrchestrator` processes dependencies sequentially. It skips completed steps, refuses unapproved external changes, claims work using a database lease, and passes the stable idempotency key and an abort signal to the registered handler.
+8. Completion, failure, timeout and operation status are persisted in the customer's database.
 
 ## Worker lease and recovery semantics
 
@@ -55,10 +57,10 @@ Implemented:
 - regression tests for authorization, allowlisting, timeout, stale-worker recovery and cross-tenant isolation.
 
 Not yet implemented:
-- durable external approval table and administrator approval UI/API;
+- a standard, built-in durable external approval table and administrator approval UI/API (the worker requires the customer adapter to supply this);
 - concrete institution/organisation/module persistence handlers for the full plan;
 - production OIDC/SAML, Cloudflare, directory, HR or core-banking integration adapters;
-- worker daemon lifecycle, queue scheduling, distributed backoff and operational telemetry;
+- always-on worker daemon lifecycle, queue scheduling, distributed backoff and operational telemetry;
 - provider reconciliation for ambiguous network timeouts;
 - customer-site deployment and end-to-end security validation.
 
@@ -67,3 +69,16 @@ The engine must not mark an institution fully ready until the configured handler
 ## Deployment boundary
 
 The worker, installer API, PostgreSQL database, approval store, secret manager and execution handlers run within the customer's on-premises/private-cloud/hybrid environment. Air-gapped deployments use customer-supplied offline artifacts and do not call public provider APIs. No HighValue-hosted worker receives customer configuration or secrets.
+
+
+## Customer worker configuration
+
+The customer supplies a module at `BANKING_EOS_BE004_ADAPTER` that exports `createProvisioningWorkerAdapters({ pool })`. It must return:
+- `authorization.assertAllowed`: BE-004 decision for `institution.provisioning.execute`;
+- `approvals.getApprovedStepIds`: institution- and operation-scoped durable approval evidence;
+- `handlers`: an explicit list of `ProvisioningStepHandler` implementations;
+- `createWorkerContext({ institutionId, operationId })`: trusted service-principal actor, institution, correlation ID and timestamp.
+
+Required environment: `DATABASE_URL`, `BANKING_EOS_BE004_ADAPTER`, `BANKING_EOS_INSTITUTION_ID`, `BANKING_EOS_OPERATION_ID`. Optional: `BANKING_EOS_DATABASE_ROLE`, `PGSSLMODE`, `PGSSLROOTCERT`, `PGSSLCERT`, `PGSSLKEY`.
+
+The worker opens only the customer's database connection. Remote PostgreSQL connections require TLS verification by default. The database role is applied transaction-locally by `PostgresProvisioningDatabase`; it must be a non-owner, non-BYPASSRLS role with only the required grants. The worker prints a redacted operation summary, not handler output or credentials. Exit code 0 means the plan reached ready; exit code 2 means blocked/retryable/terminal work; exit code 1 means startup or runtime failure.
