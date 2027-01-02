@@ -29,7 +29,7 @@ Each handler re-reads the approved configuration from the customer's configurati
 
 Role profiles are descriptive institutional metadata only. This pack does not create BE-004 users, roles, permission grants, policies or credentials. BE-004 remains the sole authority for identity and authorization. Module enablement is configuration metadata, not an entitlement or permission grant.
 
-The local handler registry deliberately excludes `configure-federated-identity` and `register-integration-endpoints`. Those remain blocked unless the customer supplies reviewed provider handlers and durable approval evidence. No OIDC/SAML, Cloudflare, HR, directory or core-banking provider is called by this pack.
+The local handler registry deliberately excludes `configure-federated-identity` and `register-integration-endpoints`. Those remain blocked unless a BE-004-authorized administrator approves the exact plan step IDs and the customer supplies reviewed provider handlers. No OIDC/SAML, Cloudflare, HR, directory or core-banking provider is called by this pack.
 
 ## Worker lease and recovery semantics
 
@@ -80,9 +80,8 @@ The worker, installer API, PostgreSQL database, approval store, secret manager a
 
 ## Customer worker configuration
 
-The customer supplies a module at `BANKING_EOS_BE004_ADAPTER` that exports `createProvisioningWorkerAdapters({ pool })`. It must return:
+The customer supplies a module at `BANKING_EOS_BE004_ADAPTER` that exports `createProvisioningWorkerAdapters({ pool })`. It must return BE-004 authorization, an explicit list of reviewed handlers, and a trusted worker-context factory. Durable approvals are stored and resolved by the built-in customer database approval store; no custom approval resolver is required.
 - `authorization.assertAllowed`: BE-004 decision for `institution.provisioning.execute`;
-- `approvals.getApprovedStepIds`: institution- and operation-scoped durable approval evidence;
 - `handlers`: an explicit list of `ProvisioningStepHandler` implementations. The customer must combine the built-in local handlers with any separately reviewed provider handlers;
 - `createWorkerContext({ institutionId, operationId })`: trusted service-principal actor, institution, correlation ID and timestamp.
 
