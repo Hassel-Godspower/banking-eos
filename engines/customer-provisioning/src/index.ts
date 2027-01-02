@@ -171,3 +171,5 @@ export * from "./postgres-database.js";
 export * from "./provisioning-execution.js";
 
 export * from "./local-provisioning.js";
+
+export * from "./external-approvals.js";
