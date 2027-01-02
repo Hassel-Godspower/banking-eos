@@ -1,14 +1,22 @@
-name: BE-001 Institutional Core CI
+name: BE-001 Institutional Core CI # Includes customer-owned installer recovery checks
 on:
   push:
     paths:
       - "engines/institutional-core/**"
+      - "engines/customer-provisioning/**"
+      - "experience-centre/**"
+      - "scripts/validate-experience-centre.mjs"
+      - "docs/EXPERIENCE-CENTRE.md"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
       - "pnpm-workspace.yaml"
   pull_request:
     paths:
       - "engines/institutional-core/**"
+      - "engines/customer-provisioning/**"
+      - "experience-centre/**"
+      - "scripts/validate-experience-centre.mjs"
+      - "docs/EXPERIENCE-CENTRE.md"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
       - "pnpm-workspace.yaml"
@@ -38,8 +46,23 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      - name: Validate customer database installer against disposable PostgreSQL
+        run: pnpm install:customer
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
+      - run: node --check engines/customer-provisioning/scripts/install.mjs
+      - name: Build customer-owned installer container
+        run: docker build -f engines/customer-provisioning/Dockerfile -t banking-eos-customer-installer:ci .
       - run: pnpm typecheck:be-001
+      - run: pnpm typecheck:provisioning
+      - run: pnpm test:provisioning
+      - name: Customer provisioning PostgreSQL integration tests
+        run: pnpm --dir engines/customer-provisioning test:integration
+        env:
+          BE001_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
       - run: pnpm test:be-001
+      - name: Validate Experience Centre
+        run: pnpm test:experience-centre
       - name: PostgreSQL integration and integrity gates
         run: pnpm --dir engines/institutional-core test:integration
         env:

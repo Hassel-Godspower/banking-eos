@@ -30,3 +30,17 @@ Each engine specification must define purpose, boundaries, owned data, APIs, eve
 | BE-024 | Continuity Management | Business continuity and recovery coordination |
 
 Initial implementation priority: BE-001, BE-003, BE-004 and BE-005. IDs are stable identifiers; changes require reviewed ADRs.
+
+## Provisioning and delivery subsystems
+
+These are cross-cutting platform subsystems, not separate banking business engines:
+
+| ID | Subsystem | Responsibility |
+|---|---|---|
+| BE-IPE | Installer & Institutional Provisioning Engine | Customer installation, bootstrap, configuration validation and idempotent provisioning |
+| BE-ICR | Institutional Configuration Registry | Versioned, approved institution configuration and reconciliation state |
+| BE-AGE | Application Generation Engine | Reproducible institution-specific employee app build and release pipeline |
+| BE-ATR | Application Template Registry | Allowlisted, pinned and licence-reviewed application source/templates |
+| BE-TLA | Temporal Link & Access Engine | Expiring/revocable links and Cloudflare/customer-managed access adapters |
+
+These identifiers are subsystem labels, not replacements for stable BE-001–BE-024 engine IDs.

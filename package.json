@@ -5,6 +5,12 @@
   "packageManager": "pnpm@9.15.4",
   "scripts": {
     "test:be-001": "pnpm --dir engines/institutional-core test",
-    "typecheck:be-001": "pnpm --dir engines/institutional-core typecheck"
+    "typecheck:be-001": "pnpm --dir engines/institutional-core typecheck",
+    "typecheck:provisioning": "pnpm --dir engines/customer-provisioning typecheck",
+    "test:provisioning": "pnpm --dir engines/customer-provisioning test",
+    "test:provisioning:integration": "pnpm --dir engines/customer-provisioning test:integration",
+    "test:experience-centre": "node scripts/validate-experience-centre.mjs",
+    "install:customer": "pnpm --dir engines/customer-provisioning install:customer",
+    "start:customer": "pnpm --dir engines/customer-provisioning start:customer"
   }
 }

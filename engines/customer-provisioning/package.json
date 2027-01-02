@@ -1,0 +1,27 @@
+{
+  "name": "@highvalue/banking-eos-customer-provisioning",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude tests/postgres.integration.test.ts",
+    "test:integration": "vitest run tests/postgres.integration.test.ts",
+    "install:customer": "node scripts/install.mjs",
+    "start:customer": "tsx scripts/start-server.ts",
+    "run:provisioning": "tsx scripts/run-provisioning.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8",
+    "@types/pg": "^8.11.11"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "tsx": "^4.19.3"
+  }
+}

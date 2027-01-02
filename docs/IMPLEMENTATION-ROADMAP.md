@@ -30,7 +30,10 @@ Configurable reports, review chains, dashboards, search and provenance.
 ## Phase 9 — Banking Modules and Integrations
 Activate domain modules and certified connectors under customer approval.
 
-## Phase 10 — Production readiness
+## Phase 10 — Customer provisioning and application delivery
+Installer and Institutional Provisioning Engine, Institutional Configuration Registry, approved template registry, reproducible app generation, artifact signing, temporal links and provider adapters. Validate on-premises, private-cloud, hybrid and air-gapped profiles.
+
+## Phase 11 — Production readiness
 Security assessment, performance, restore drills, upgrade tests, UAT, signed releases and deployment documentation.
 
 Security, audit, data protection and tests are built into every phase.

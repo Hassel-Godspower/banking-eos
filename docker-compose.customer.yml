@@ -1,0 +1,35 @@
+services:
+  banking-eos-installer:
+    build:
+      context: .
+      dockerfile: engines/customer-provisioning/Dockerfile
+    image: banking-eos-customer-installer:local
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Provide the customer-managed PostgreSQL URL through the deployment secret manager}
+      BANKING_EOS_DATABASE_ROLE: ${BANKING_EOS_DATABASE_ROLE:?Provide the pre-created least-privilege runtime role}
+      BANKING_EOS_BE004_ADAPTER: /run/banking-eos/be004-installer-adapter.mjs
+      BANKING_EOS_HOST: 0.0.0.0
+      BANKING_EOS_ALLOW_PRIVATE_BIND: "true"
+      PORT: "8787"
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/banking-eos/db-ca.pem
+    volumes:
+      - ${BANKING_EOS_ADAPTER_FILE:?Mount the reviewed customer BE-004 adapter}:/run/banking-eos/be004-installer-adapter.mjs:ro
+      - ${BANKING_EOS_DB_CA_FILE:?Mount the customer database CA certificate}:/run/banking-eos/db-ca.pem:ro
+    ports:
+      - "127.0.0.1:8787:8787"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
