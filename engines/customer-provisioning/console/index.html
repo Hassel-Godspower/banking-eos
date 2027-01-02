@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'">
+  <title>Banking EOS — Customer Installer</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark">B</span><span><strong>Banking EOS</strong><small>Customer-owned installation</small></span></div>
+    <span class="locality">PRIVATE CUSTOMER ENVIRONMENT</span>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">INSTITUTION PROVISIONING ENGINE</p>
+      <h1>Configure your institution.</h1>
+      <p class="lead">Set up your institution profile, review its configuration, approve a version and prepare a controlled installation plan.</p>
+      <div class="ownership"><strong>Your infrastructure. Your database. Your configuration.</strong><span>Setup data is sent only to this customer-hosted installer endpoint. Credentials and secrets do not belong in this form.</span></div>
+    </section>
+
+    <section class="panel auth-panel" aria-labelledby="auth-title">
+      <div class="panel-heading"><div><p class="eyebrow">01 / SECURE CONNECTION</p><h2 id="auth-title">Administrator access</h2></div><span class="step">BE-004</span></div>
+      <label>Institution ID<input id="institutionId" autocomplete="off" required placeholder="Assigned by your institutional identity system"></label>
+      <label>BE-004 access token<input id="accessToken" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste your short-lived access token"></label>
+      <p class="hint">The token stays in this browser tab's memory and is not saved to browser storage. Your BE-004 adapter must validate it on every request.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="profile-title">
+      <div class="panel-heading"><div><p class="eyebrow">02 / INSTITUTION PROFILE</p><h2 id="profile-title">Legal identity & operating context</h2></div><span class="step">CONFIGURE</span></div>
+      <div class="fields two">
+        <label>Deployment ID<input id="deploymentId" required value="customer-deployment-001"></label>
+        <label>Configuration revision<input id="revision" type="number" min="1" value="1" required></label>
+        <label>Legal institution name<input id="legalName" required placeholder="Registered legal name"></label>
+        <label>Display name<input id="displayName" required placeholder="Name shown to employees"></label>
+        <label>Institution type<select id="institutionType"><option value="commercial-bank">Commercial bank</option><option value="microfinance-bank">Microfinance bank</option><option value="mortgage-bank">Mortgage bank</option><option value="cooperative">Cooperative</option><option value="credit-union">Credit union</option><option value="fintech">Fintech</option><option value="other-regulated">Other regulated institution</option></select></label>
+        <label>Country code<input id="countryCode" maxlength="2" value="NG" required></label>
+        <label>Regulatory regions<input id="regulatoryRegions" value="NG" required></label>
+        <label>Locale<input id="locale" value="en-NG" required></label>
+        <label>Time zone<input id="timeZone" value="Africa/Lagos" required></label>
+        <label>Currency<input id="currency" maxlength="3" value="NGN" required></label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="structure-title">
+      <div class="panel-heading"><div><p class="eyebrow">03 / ORGANISATION MODEL</p><h2 id="structure-title">Structure, roles & modules</h2></div><span class="step">DESIGN</span></div>
+      <label>Organisation units <span class="hint inline">JSON array — stable IDs and parent references</span><textarea id="units" rows="6" spellcheck="false">[
+  {"id":"head-office","name":"Head Office","kind":"head-office"},
+  {"id":"operations","name":"Operations","kind":"department","parentId":"head-office"},
+  {"id":"compliance","name":"Compliance","kind":"department","parentId":"head-office"}
+]</textarea></label>
+      <label>Role profiles <span class="hint inline">Descriptive scopes only; BE-004 defines actual permissions</span><textarea id="roles" rows="5" spellcheck="false">[
+  {"id":"executive","name":"Executive","scope":"institution"},
+  {"id":"manager","name":"Department Manager","scope":"department"},
+  {"id":"employee","name":"Employee","scope":"self"}
+]</textarea></label>
+      <label>Enabled modules <span class="hint inline">Allowlisted module IDs</span><textarea id="modules" rows="3" spellcheck="false">["organisation","workforce","task-workflow","communication","documents","reporting"]</textarea></label>
+      <div class="notice">Identity is set to local bootstrap for this initial setup. Federated identity and external integrations require separately reviewed metadata and explicit approval. Never paste passwords, API keys, tokens or database credentials.</div>
+    </section>
+
+    <section class="panel actions-panel" aria-labelledby="actions-title">
+      <div class="panel-heading"><div><p class="eyebrow">04 / REVIEW & ACTIVATE</p><h2 id="actions-title">Configuration workflow</h2></div><span class="step">CONTROLLED</span></div>
+      <div class="actions">
+        <button id="saveDraft" class="primary">Save configuration draft</button>
+        <button id="approveDraft" disabled>Approve saved revision</button>
+        <button id="preparePlan" disabled>Prepare provisioning plan</button>
+        <button id="refreshStatus" disabled>Refresh operation status</button>
+      </div>
+      <div id="result" class="result" role="status" aria-live="polite">Connect with your BE-004 administrator token to begin. No changes have been made.</div>
+    </section>
+    <footer><span>Banking EOS · HighValue Solutions</span><span>Customer-hosted · No HighValue data tenancy</span></footer>
+  </main>
+</body>
+</html>
