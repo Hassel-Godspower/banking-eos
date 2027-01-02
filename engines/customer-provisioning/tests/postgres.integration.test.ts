@@ -97,7 +97,7 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-a", leaseSeconds: 30 })),
       db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-b", leaseSeconds: 30 })),
     ]);
-    expect(claims.sort()).toEqual(["already-running", "claimed"]);
+    expect([...claims].sort()).toEqual(["already-running", "claimed"]);
     const claimOwner = claims[0] === "claimed" ? "worker-a" : "worker-b";
     await db.runInInstitutionScope(institutionId, async () => {
       await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output", claimOwner);
