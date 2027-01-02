@@ -23,7 +23,7 @@ const actor = {
 function fixture() {
   const configurations = {
     saveDraft: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: computeContentDigest(setup), schemaVersion: "1.0" })),
-    getDraft: vi.fn(async () => ({ content: setup, contentDigest: "a".repeat(64), schemaVersion: "1.0" })),
+    getDraft: vi.fn(async () => ({ content: setup, contentDigest: computeContentDigest(setup), schemaVersion: "1.0" })),
     approve: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: "a".repeat(64), schemaVersion: "1.0", approvedBy: input.actorId, approvedAt: input.approvedAt })),
     getApproved: vi.fn(async () => ({ ref: { institutionId: "bank-1", revision: 1, contentDigest: "a".repeat(64), schemaVersion: "1.0", approvedBy: "operator-1", approvedAt: actor.occurredAt }, content: setup })),
   } as unknown as InstitutionConfigurationRegistry;
@@ -79,6 +79,19 @@ describe("InstitutionInstallerService", () => {
     expect(plan.institutionId).toBe("bank-1");
     expect(f.operations.createOrGet).toHaveBeenCalledOnce();
     expect(f.audit.record).toHaveBeenCalledOnce();
+  });
+
+  it("returns operation status only after scoped authorization", async () => {
+    const f = fixture();
+    const status = {
+      operationId: "operation-123", institutionId: "bank-1", configRevision: 1, state: "provisioning" as const,
+      createdAt: actor.occurredAt, updatedAt: actor.occurredAt, steps: [],
+    };
+    vi.mocked(f.operations.getStatus).mockResolvedValueOnce(status);
+    await expect(f.service.getProvisioningStatus(actor, "bank-1", "operation-123")).resolves.toEqual(status);
+    expect(f.authorization.assertAllowed).toHaveBeenCalledWith({
+      actorId: "operator-1", institutionId: "bank-1", action: "institution.provisioning.status.read", resourceId: "operation-123",
+    });
   });
 
   it("does not create an operation when no approved revision exists", async () => {
