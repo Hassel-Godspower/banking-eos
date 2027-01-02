@@ -155,3 +155,5 @@ export function validateDeploymentManifest(value: DeploymentManifest): string[] 
 export function isLinkWithinTimeWindow(link: TemporalLinkRecord, now: Date = new Date()): boolean {
   return link.state === "active" && Number.isFinite(Date.parse(link.policy.expiresAt)) && Date.parse(link.policy.expiresAt) > now.getTime();
 }
+
+export * from "./orchestrator.js";
