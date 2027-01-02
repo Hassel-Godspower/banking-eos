@@ -30,6 +30,7 @@ describe("durable external provisioning approvals",()=>{
   const result=await f.service.approve(actor,"bank-tenant","operation-123",["configure-federated-identity"]);
   expect(result[0]).toMatchObject({stepId:"configure-federated-identity",status:"approved",approvedBy:"approver-1"});
   expect(f.authorization.assertAllowed).toHaveBeenCalledWith({actorId:"approver-1",institutionId:"bank-tenant",action:"institution.provisioning.external-step.approve",resourceId:"operation-123"});
+  expect(f.authorization.assertAllowed).toHaveBeenCalledWith({actorId:"approver-1",institutionId:"bank-tenant",action:"institution.provisioning.external-step.approve",resourceId:"operation-123:configure-federated-identity"});
   expect(f.queries[0]).toContain("INSERT INTO customer_provisioning.provisioning_step_approvals");
   expect(f.audit.record).toHaveBeenCalledOnce();
  });
@@ -53,6 +54,7 @@ describe("durable external provisioning approvals",()=>{
   const result=await f.service.revoke(actor,"bank-tenant","operation-123",["configure-federated-identity"]);
   expect(result[0]).toMatchObject({status:"revoked",revokedBy:"approver-1"});
   expect(f.authorization.assertAllowed).toHaveBeenCalledWith({actorId:"approver-1",institutionId:"bank-tenant",action:"institution.provisioning.external-step.revoke",resourceId:"operation-123"});
+  expect(f.authorization.assertAllowed).toHaveBeenCalledWith({actorId:"approver-1",institutionId:"bank-tenant",action:"institution.provisioning.external-step.revoke",resourceId:"operation-123:configure-federated-identity"});
   expect(f.queries[0]).toContain("UPDATE customer_provisioning.provisioning_step_approvals");
  });
  it("worker resolver reads only currently approved step IDs",async()=>{
