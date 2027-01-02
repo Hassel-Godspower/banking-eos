@@ -66,12 +66,14 @@ function jsonBody(req: IncomingMessage, limit: number): Promise<Record<string, u
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
+    let tooLarge = false;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > limit) { reject(new HttpFailure(413, "Request body too large.")); req.destroy(); return; }
-      chunks.push(chunk);
+      if (size > limit) { tooLarge = true; return; }
+      if (!tooLarge) chunks.push(chunk);
     });
     req.on("end", () => {
+      if (tooLarge) { reject(new HttpFailure(413, "Request body too large.")); return; }
       try {
         const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a JSON object.");
