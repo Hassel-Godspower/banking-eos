@@ -125,10 +125,17 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
          RETURNING event_id
        )
        SELECT btrim(plan_digest) AS plan_digest,institution_id
-       FROM customer_provisioning.provisioning_operations WHERE operation_id=$1`,
+       FROM inserted_operation`,
       [plan.operationId, plan.deploymentId, plan.institutionId, plan.configRevision, planDigest, JSON.stringify(plan), context.actorId, context.correlationId, context.occurredAt],
     );
-    const row = result.rows[0];
+    // Data-modifying CTEs share one statement snapshot: the inserted row must be
+    // read from RETURNING, not from the base table. If another request won the
+    // operation_id conflict, perform a separate scoped read after that statement.
+    const row = result.rows[0] ?? (await this.db.query<OperationRow>(
+      `SELECT btrim(plan_digest) AS plan_digest,institution_id
+       FROM customer_provisioning.provisioning_operations WHERE operation_id=$1`,
+      [plan.operationId],
+    )).rows[0];
     if (!row || row.institution_id !== plan.institutionId || row.plan_digest !== planDigest) {
       throw new Error("Operation ID is already bound to a different institution or plan.");
     }
