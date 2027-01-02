@@ -17,6 +17,11 @@ async function start(authenticated: boolean) {
   } as unknown as InstitutionInstallerService;
   const server = createInstallerServer({
     service,
+    externalApprovals: {
+      approve: vi.fn(async (_actor, _institutionId, _operationId, stepIds) => stepIds.map(stepId => ({ institutionId: actor.institutionId, operationId: "operation-123", stepId, status: "approved", approvedBy: actor.actorId, approvedAt: actor.occurredAt }))),
+      revoke: vi.fn(async () => []),
+      list: vi.fn(async () => []),
+    },
     authenticator: { authenticate: vi.fn(async () => authenticated ? actor : null) },
     runInInstitutionScope: async (_institutionId, work) => work(),
   });
@@ -77,6 +82,26 @@ describe("customer installer HTTP boundary", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(await response.text()).toContain("Configure your institution");
+  });
+
+
+  it("routes external-step approvals through the authenticated service", async () => {
+    const { base } = await start(true);
+    const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/provisioning/operations/operation-123/approvals", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test-token" },
+      body: JSON.stringify({ stepIds: ["configure-federated-identity"] }),
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).approvals[0].stepId).toBe("configure-federated-identity");
+  });
+
+  it("rejects malformed approval bodies before calling the approval service", async () => {
+    const { base } = await start(true);
+    const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/provisioning/operations/operation-123/approvals", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test-token" },
+      body: JSON.stringify({ stepIds: "configure-federated-identity" }),
+    });
+    expect(response.status).toBe(400);
   });
 
   it("rejects non-JSON write requests", async () => {
