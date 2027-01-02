@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { Pool } from "pg";
 import {
   PostgresProvisioningDatabase, PostgresProvisioningOperationStore, PostgresProvisioningAuditSink,
+  PostgresInstitutionConfigurationRegistry, LocalInstitutionProvisioningHandlers,
   ProvisioningOrchestrator, ProvisioningExecutionService, RegisteredProvisioningStepExecutor,
   type AuthorizationBoundary, type AuditContext, type ExternalStepApprovalResolver,
   type ProvisioningStepHandler, type ProvisioningPgPool,
@@ -55,11 +56,11 @@ try {
   const adapters = await adapterModule.createProvisioningWorkerAdapters({ pool }) as {
     authorization: AuthorizationBoundary;
     approvals: ExternalStepApprovalResolver;
-    handlers: ProvisioningStepHandler[];
+    handlers?: ProvisioningStepHandler[];
     createWorkerContext(input: { institutionId: string; operationId: string }): Promise<AuditContext>;
   };
   if (!adapters?.authorization?.assertAllowed || !adapters?.approvals?.getApprovedStepIds ||
-      !Array.isArray(adapters.handlers) || typeof adapters.createWorkerContext !== "function") {
+      !Array.isArray(adapters.handlers ?? []) || typeof adapters.createWorkerContext !== "function") {
     throw new Error("Worker adapter must provide BE-004 authorization, durable approvals, registered handlers and trusted worker context.");
   }
   const pgPool: ProvisioningPgPool = {
@@ -81,7 +82,8 @@ try {
   const db = new PostgresProvisioningDatabase(pgPool, { databaseRole });
   const operations = new PostgresProvisioningOperationStore(db);
   const audit = new PostgresProvisioningAuditSink(db);
-  const executor = new RegisteredProvisioningStepExecutor(adapters.handlers);
+  const localHandlers = new LocalInstitutionProvisioningHandlers(db, new PostgresInstitutionConfigurationRegistry(db)).handlers();
+  const executor = new RegisteredProvisioningStepExecutor([...localHandlers, ...(adapters.handlers ?? [])]);
   const orchestrator = new ProvisioningOrchestrator(operations, executor);
   const service = new ProvisioningExecutionService(operations, adapters.authorization, adapters.approvals, orchestrator, audit);
   const workerContext = await adapters.createWorkerContext({ institutionId, operationId });
