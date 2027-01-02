@@ -101,7 +101,9 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
       `WITH inserted_operation AS (
          INSERT INTO customer_provisioning.provisioning_operations
          (operation_id,deployment_id,institution_id,config_revision,plan_digest,plan,state,created_by,correlation_id)
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb,'provisioning',$7,$8)
+         SELECT $1,$2,$3,$4,$5,$6::jsonb,'provisioning',$7,$8
+         WHERE EXISTS (SELECT 1 FROM customer_provisioning.institution_config_revisions
+                       WHERE institution_id=$3 AND revision=$4 AND status='approved')
          ON CONFLICT (operation_id) DO NOTHING
          RETURNING operation_id
        ), inserted_steps AS (
@@ -133,7 +135,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
       `UPDATE customer_provisioning.provisioning_steps
        SET state='running',attempt_count=$3,started_at=now(),updated_at=now(),error_code=NULL
        WHERE operation_id=$1 AND step_id=$2 AND state IN ('pending','failed-retryable')
-         AND attempt_count < $3`,
+         AND attempt_count = $3 - 1`,
       [operationId, step.id, attempt],
     );
     if ((claimed.rowCount ?? 0) > 0) return "claimed";
