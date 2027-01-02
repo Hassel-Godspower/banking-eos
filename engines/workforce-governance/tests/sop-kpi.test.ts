@@ -22,6 +22,10 @@ describe("SOP lifecycle", () => {
     expect(validateSopDefinition(sop)).toEqual([]);
     expect(validateSopDefinition({ ...sop, approvedBy: sop.authoredBy })).toContain("Published SOP requires a timestamped approval by someone other than its author.");
   });
+  it("rejects invalid recurrence rules", () => {
+    expect(validateSopDefinition({ ...sop, cadence: "weekly", scheduleRule: { weekdays: [1, 1] } })).toContain("Weekly scheduleRule weekdays must be unique ISO weekdays from 1 to 7.");
+    expect(validateSopDefinition({ ...sop, cadence: "monthly", scheduleRule: { dayOfMonth: 32 } })).toContain("Monthly scheduleRule dayOfMonth must be between 1 and 31.");
+  });
   it("creates stable idempotent employee occurrences", () => {
     expect(task().idempotencyKey).toBe(task().idempotencyKey);
     expect(() => createSopTaskOccurrence({ sop, taskId: "task-001", employeeId: "staff-01", supervisorId: "staff-01", scheduledFor: "2027-01-02T07:00:00Z", dueAt: "2027-01-02T07:30:00Z" })).toThrow(/own SOP supervisor/);

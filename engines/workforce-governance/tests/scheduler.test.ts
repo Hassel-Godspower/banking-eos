@@ -50,6 +50,25 @@ describe("DailySopScheduler",()=>{
     const wrongSop=harness([{...sop,institutionId:"other-bank"}]);
     await expect(wrongSop.scheduler.run({institutionId:"bank-001",windowStart:"2027-01-02T00:00:00Z",windowEnd:"2027-01-02T23:59:59Z"})).rejects.toThrow(/outside the requested institution/);
   });
+  it("resolves the authoritative roster separately for each occurrence date",async()=>{
+    const asOf:string[]=[];
+    const source:WorkforceScheduleSource={
+      async listPublishedSops(){return [sop];},
+      async listEligibleAssignees(input){asOf.push(input.asOf);return roster;},
+    };
+    const saved=new Map<string,SopTaskOccurrence>();
+    const store:SopOccurrenceStore={async createIfAbsent(task){saved.set(task.idempotencyKey,task);return "created";}};
+    const scheduler=new DailySopScheduler(source,store);
+    const result=await scheduler.run({institutionId:"bank-001",windowStart:"2027-01-02T00:00:00Z",windowEnd:"2027-01-03T23:59:59Z"});
+    expect(result.created).toBe(2);
+    expect(asOf).toEqual(["2027-01-01T23:00:00.000Z","2027-01-02T23:00:00.000Z"]);
+  });
+  it("supports explicitly selected weekly weekdays",async()=>{
+    const sunday={...sop,cadence:"weekly" as const,scheduleRule:{weekdays:[7]}};
+    const {scheduler}=harness([sunday]);
+    const result=await scheduler.run({institutionId:"bank-001",windowStart:"2027-01-03T00:00:00Z",windowEnd:"2027-01-03T23:59:59Z"});
+    expect(result.created).toBe(1);
+  });
   it("enforces bounded windows",async()=>{
     const {scheduler}=harness();
     await expect(scheduler.run({institutionId:"bank-001",windowStart:"2027-01-01T00:00:00Z",windowEnd:"2027-03-01T00:00:00Z"})).rejects.toThrow(/maximum/);
