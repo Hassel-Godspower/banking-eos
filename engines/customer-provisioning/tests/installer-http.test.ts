@@ -41,7 +41,7 @@ describe("customer installer HTTP boundary", () => {
   it("rejects unauthenticated configuration writes", async () => {
     const { base, service } = await start(false);
     const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/configuration/drafts", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test-token" },
       body: JSON.stringify({ revision: 1, setup: {} }),
     });
     expect(response.status).toBe(401);
@@ -58,10 +58,18 @@ describe("customer installer HTTP boundary", () => {
     expect(service.saveDraft).toHaveBeenCalledWith(actor, { institutionId: "bank-tenant-a", revision: 2, setup: {} });
   });
 
+  it("serves the self-hosted installer console from the same origin", async () => {
+    const { base } = await start(false);
+    const response = await fetch(base + "/installer");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(await response.text()).toContain("Configure your institution");
+  });
+
   it("rejects non-JSON write requests", async () => {
     const { base, service } = await start(true);
     const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/configuration/drafts", {
-      method: "POST", headers: { "content-type": "text/plain" }, body: "hello",
+      method: "POST", headers: { "content-type": "text/plain", authorization: "Bearer test-token" }, body: "hello",
     });
     expect(response.status).toBe(415);
     expect(service.saveDraft).not.toHaveBeenCalled();
