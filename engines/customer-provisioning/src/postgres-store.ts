@@ -109,7 +109,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
          WHERE EXISTS (SELECT 1 FROM customer_provisioning.institution_config_revisions
                        WHERE institution_id=$3 AND revision=$4 AND status='approved')
          ON CONFLICT (operation_id) DO NOTHING
-         RETURNING operation_id
+         RETURNING operation_id,plan_digest,institution_id
        ), inserted_steps AS (
          INSERT INTO customer_provisioning.provisioning_steps
          (operation_id,step_id,idempotency_key,state)
