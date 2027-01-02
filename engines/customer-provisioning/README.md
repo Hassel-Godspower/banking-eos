@@ -28,3 +28,4 @@ The SQL migration intentionally does not create login roles or grant runtime per
 ## PostgreSQL integration tests
 
 `tests/postgres.integration.test.ts` applies the provisioning schema to the CI PostgreSQL 16 service and verifies configuration approval, approved-revision lookup, atomic competing step claims, durable success state and rejection of operations based on unapproved revisions. Run with `BE001_TEST_DATABASE_URL` set to a disposable PostgreSQL database.
+All operation-store state reads and transitions are scoped by both operation ID and institution ID. The PostgreSQL adapter refuses cross-institution step claims and state changes; the integration suite exercises this boundary.
