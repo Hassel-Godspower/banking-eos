@@ -9,13 +9,16 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude tests/postgres.integration.test.ts",
-    "test:integration": "vitest run tests/postgres.integration.test.ts"
+    "test:integration": "vitest run tests/postgres.integration.test.ts",
+    "install:customer": "node scripts/install.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
     "typescript": "^5.7.3",
     "vitest": "^2.1.8",
-    "pg": "^8.13.1",
     "@types/pg": "^8.11.11"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
   }
 }
