@@ -43,6 +43,10 @@ jobs:
       - run: pnpm typecheck:be-001
       - run: pnpm typecheck:provisioning
       - run: pnpm test:provisioning
+      - name: Customer provisioning PostgreSQL integration tests
+        run: pnpm --dir engines/customer-provisioning test:integration
+        env:
+          BE001_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
       - run: pnpm test:be-001
       - name: PostgreSQL integration and integrity gates
         run: pnpm --dir engines/institutional-core test:integration
