@@ -18,7 +18,7 @@ async function start(authenticated: boolean) {
   const server = createInstallerServer({
     service,
     externalApprovals: {
-      approve: vi.fn(async (_actor, _institutionId, _operationId, stepIds: string[]) => stepIds.map((stepId: string) => ({ institutionId: actor.institutionId, operationId: "operation-123", stepId, status: "approved", approvedBy: actor.actorId, approvedAt: actor.occurredAt }))),
+      approve: vi.fn(async (_actor, _institutionId, _operationId, stepIds: string[]) => stepIds.map((stepId: string) => ({ institutionId: actor.institutionId, operationId: "operation-123", stepId, status: "approved" as const, approvedBy: actor.actorId, approvedAt: actor.occurredAt }))),
       revoke: vi.fn(async () => []),
       list: vi.fn(async () => []),
     },
