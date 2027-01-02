@@ -55,6 +55,24 @@ describe("InstitutionInstallerService", () => {
     expect(f.configurations.saveDraft).not.toHaveBeenCalled();
   });
 
+  it("restores a persisted draft only after BE-004 read authorization and digest verification", async () => {
+    const f = fixture();
+    const result = await f.service.getDraft(actor, "bank-1", 1);
+    expect(result.content).toEqual(setup);
+    expect(result.contentDigest).toBe(computeContentDigest(setup));
+    expect(f.authorization.assertAllowed).toHaveBeenCalledWith({
+      actorId: "operator-1", institutionId: "bank-1", action: "institution.configuration.read", resourceId: "1",
+    });
+  });
+
+  it("refuses to restore a draft whose stored digest does not match its content", async () => {
+    const f = fixture();
+    vi.mocked(f.configurations.getDraft).mockResolvedValueOnce({
+      content: setup, contentDigest: "c".repeat(64), schemaVersion: "1.0",
+    });
+    await expect(f.service.getDraft(actor, "bank-1", 1)).rejects.toThrow("integrity check");
+  });
+
   it("approves a draft only through the authorization boundary", async () => {
     const f = fixture();
     const result = await f.service.approveDraft(actor, "bank-1", 1);
