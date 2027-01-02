@@ -80,7 +80,7 @@ function jsonBody(req: IncomingMessage, limit: number): Promise<Record<string, u
     req.on("error", reject);
   });
 }
-const positiveInteger = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
+const positiveInteger = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
 export function createInstallerServer(options: InstallerHttpOptions): Server {
   const limit = options.maxBodyBytes ?? MAX_BODY;
