@@ -34,6 +34,7 @@ export interface ProvisioningOperationStore {
   markOperationState(institutionId: string, operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void>;
   getStepState(institutionId: string, operationId: string, stepId: string): Promise<"pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">;
   getStepAttemptCount(institutionId: string, operationId: string, stepId: string): Promise<number>;
+  getStepAttemptCount(institutionId: string, operationId: string, stepId: string): Promise<number>;
 }
 
 export interface ProvisioningStepExecutor {
@@ -157,6 +158,11 @@ export class ProvisioningOrchestrator {
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_TERMINAL_FAILURE" };
       }
 
+      const attempt = (await this.store.getStepAttemptCount(plan.institutionId, plan.operationId, runnable.id)) + 1;
+      if (attempt > runnable.retry.maxAttempts) {
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
+        return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "MAX_ATTEMPTS_EXHAUSTED" };
+      }
       const attempt = (await this.store.getStepAttemptCount(plan.institutionId, plan.operationId, runnable.id)) + 1;
       if (attempt > runnable.retry.maxAttempts) {
         await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
