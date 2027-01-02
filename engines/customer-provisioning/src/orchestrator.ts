@@ -24,6 +24,7 @@ export interface ProvisioningOperationStatus {
 
 export interface ProvisioningOperationStore {
   getStatus(institutionId: string, operationId: string): Promise<ProvisioningOperationStatus | null>;
+  getPlan(institutionId: string, operationId: string): Promise<ProvisioningPlan | null>;
   /** Atomically create an operation or return the existing operation for this operationId. */
   createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void>;
   /** Atomically claim a step using its idempotency key; concurrent workers must not both claim it. */
