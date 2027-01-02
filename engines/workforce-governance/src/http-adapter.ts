@@ -32,6 +32,8 @@ export function createWorkforceTaskHttpHandler(options:WorkforceHttpOptions){
    const principal=await options.sessions.resolvePrincipal({session:request.session});
    if(!principal)return{status:401,body:{error:"unauthenticated"}};
    const path=request.path.split("?")[0];
+   if(request.method==="GET"&&path==="/api/workforce/my-tasks")return{status:200,body:{tasks:await options.commands.listMyTasks(principal)}};
+   if(request.method==="GET"&&path==="/api/workforce/review-queue")return{status:200,body:{tasks:await options.commands.listReviewQueue(principal)}};
    const match=/^\/api\/workforce\/tasks\/([A-Za-z0-9][A-Za-z0-9._:-]{1,127})(?:\/(submit|review))?$/.exec(path);
    if(!match)return{status:404,body:{error:"not_found"}};
    const taskId=match[1],action=match[2];
