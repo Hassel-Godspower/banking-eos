@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - "engines/institutional-core/**"
+      - "engines/customer-provisioning/**"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
       - "pnpm-workspace.yaml"
@@ -39,6 +40,8 @@ jobs:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm typecheck:be-001
+      - run: pnpm typecheck:provisioning
+      - run: pnpm test:provisioning
       - run: pnpm test:be-001
       - name: PostgreSQL integration and integrity gates
         run: pnpm --dir engines/institutional-core test:integration
