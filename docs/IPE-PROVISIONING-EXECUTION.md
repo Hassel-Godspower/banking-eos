@@ -1,6 +1,6 @@
 # IPE Provisioning Execution Engine
 
-Status: execution foundation implemented; provider-specific production executors and approval persistence adapters remain customer deployment work.
+Status: local institutional database handlers implemented for the core setup steps; external provider handlers and customer-specific BE-004 adapters remain deployment work.
 
 ## Execution path
 
@@ -12,6 +12,24 @@ Status: execution foundation implemented; provider-specific production executors
 6. The worker loads the customer's durable approval resolver and exact registered handlers, then calls `ProvisioningExecutionService` under the institution-scoped database transaction.
 7. `ProvisioningOrchestrator` processes dependencies sequentially. It skips completed steps, refuses unapproved external changes, claims work using a database lease, and passes the stable idempotency key and an abort signal to the registered handler.
 8. Completion, failure, timeout and operation status are persisted in the customer's database.
+
+## Local institutional provisioning pack
+
+Migration `0005_local_institution_provisioning.sql` adds institution-scoped tables for installation state, immutable applied setup snapshots, organisation units, descriptive role profiles, enabled modules and readiness evidence. Every table has forced row-level security using the transaction-local `app.institution_id` scope.
+
+`LocalInstitutionProvisioningHandlers` registers exactly these built-in local step IDs:
+- `establish-institution-boundary`
+- `persist-configuration-revision`
+- `provision-organisation-structure`
+- `register-role-profiles`
+- `enable-approved-modules`
+- `complete-provisioning-readiness`
+
+Each handler re-reads the approved configuration from the customer's configuration registry, verifies its canonical SHA-256 digest and institution/deployment scope, and performs idempotent writes. Readiness is recorded only after the applied snapshot and configured record counts match the approved revision.
+
+Role profiles are descriptive institutional metadata only. This pack does not create BE-004 users, roles, permission grants, policies or credentials. BE-004 remains the sole authority for identity and authorization. Module enablement is configuration metadata, not an entitlement or permission grant.
+
+The local handler registry deliberately excludes `configure-federated-identity` and `register-integration-endpoints`. Those remain blocked unless the customer supplies reviewed provider handlers and durable approval evidence. No OIDC/SAML, Cloudflare, HR, directory or core-banking provider is called by this pack.
 
 ## Worker lease and recovery semantics
 
@@ -46,37 +64,26 @@ The execution service does not accept approved step IDs from a browser request. 
 
 The included `DenyExternalStepApprovals` is the safe default. Until the customer's durable approval registry and BE-004 approval workflow are connected, external identity-provider registration and integration registration remain blocked.
 
-## Current supported scope and limitations
+## Remaining production requirements
 
-Implemented:
-- authenticated-service authorization boundary for execution;
-- tenant-scoped plan retrieval with integrity verification;
-- explicit handler allowlist and idempotency-key propagation;
-- database worker leases, expired-lease reclamation and lease-owner fencing;
-- step timeout and cancellation signal;
-- regression tests for authorization, allowlisting, timeout, stale-worker recovery and cross-tenant isolation.
-
-Not yet implemented:
-- a standard, built-in durable external approval table and administrator approval UI/API (the worker requires the customer adapter to supply this);
-- concrete institution/organisation/module persistence handlers for the full plan;
-- production OIDC/SAML, Cloudflare, directory, HR or core-banking integration adapters;
-- always-on worker daemon lifecycle, queue scheduling, distributed backoff and operational telemetry;
+- standard built-in durable external approval table and administrator approval UI/API;
+- customer-specific BE-004 adapter and authenticated worker identity;
+- reviewed provider adapters for OIDC/SAML, Cloudflare, directory, HR and core-banking integrations;
+- worker daemon lifecycle, queue scheduling, distributed backoff and operational telemetry;
 - provider reconciliation for ambiguous network timeouts;
-- customer-site deployment and end-to-end security validation.
-
-The engine must not mark an institution fully ready until the configured handlers have performed and verified all required steps. A registered local handler is not a substitute for an external provider integration.
+- grants for the customer's non-owner runtime database role, followed by customer-environment RLS/security verification;
+- end-to-end security acceptance in each target customer environment.
 
 ## Deployment boundary
 
 The worker, installer API, PostgreSQL database, approval store, secret manager and execution handlers run within the customer's on-premises/private-cloud/hybrid environment. Air-gapped deployments use customer-supplied offline artifacts and do not call public provider APIs. No HighValue-hosted worker receives customer configuration or secrets.
-
 
 ## Customer worker configuration
 
 The customer supplies a module at `BANKING_EOS_BE004_ADAPTER` that exports `createProvisioningWorkerAdapters({ pool })`. It must return:
 - `authorization.assertAllowed`: BE-004 decision for `institution.provisioning.execute`;
 - `approvals.getApprovedStepIds`: institution- and operation-scoped durable approval evidence;
-- `handlers`: an explicit list of `ProvisioningStepHandler` implementations;
+- `handlers`: an explicit list of `ProvisioningStepHandler` implementations. The customer must combine the built-in local handlers with any separately reviewed provider handlers;
 - `createWorkerContext({ institutionId, operationId })`: trusted service-principal actor, institution, correlation ID and timestamp.
 
 Required environment: `DATABASE_URL`, `BANKING_EOS_BE004_ADAPTER`, `BANKING_EOS_INSTITUTION_ID`, `BANKING_EOS_OPERATION_ID`. Optional: `BANKING_EOS_DATABASE_ROLE`, `PGSSLMODE`, `PGSSLROOTCERT`, `PGSSLCERT`, `PGSSLKEY`.
