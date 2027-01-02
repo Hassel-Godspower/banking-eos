@@ -30,6 +30,13 @@ export class PostgresExternalStepApprovalStore implements ExternalStepApprovalRe
     );
     return new Set(result.rows.map(row=>row.step_id));
   }
+  async isStepApproved(input: { institutionId: string; operationId: string; stepId: string }): Promise<boolean> {
+    const result = await this.db.query<{approved:boolean}>(
+      `SELECT EXISTS (SELECT 1 FROM customer_provisioning.provisioning_step_approvals WHERE institution_id=$1 AND operation_id=$2 AND step_id=$3 AND status='approved') AS approved`,
+      [input.institutionId,input.operationId,input.stepId],
+    );
+    return result.rows[0]?.approved === true;
+  }
   async list(institutionId: string, operationId: string): Promise<ExternalStepApprovalRecord[]> {
     const result = await this.db.query<{
       institution_id:string;operation_id:string;step_id:string;status:"approved"|"revoked";
