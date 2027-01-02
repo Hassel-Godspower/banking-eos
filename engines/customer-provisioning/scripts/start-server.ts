@@ -3,8 +3,8 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import {
   InstitutionInstallerService, PostgresInstitutionConfigurationRegistry,
-  PostgresProvisioningOperationStore, PostgresProvisioningAuditSink, listenInstallerServer,
-  type InstallerRequestAuthenticator, type AuthorizationBoundary, type ProvisioningPgQueryable,
+  PostgresProvisioningOperationStore, PostgresProvisioningAuditSink, PostgresProvisioningDatabase, listenInstallerServer,
+  type InstallerRequestAuthenticator, type AuthorizationBoundary, type ProvisioningPgPool,
 } from "../src/index.js";
 
 const connectionString = process.env.DATABASE_URL;
@@ -35,12 +35,23 @@ try {
     throw new Error("BE-004 adapter must supply a verified bearer authenticator and authorization boundary.");
   }
 
-  const db: ProvisioningPgQueryable = {
+  const pgPool: ProvisioningPgPool = {
     async query<Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) {
       const result = await pool.query(sql, [...values]);
       return { rows: result.rows as Row[], rowCount: result.rowCount };
     },
+    async connect() {
+      const client = await pool.connect();
+      return {
+        async query<Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) {
+          const result = await client.query(sql, [...values]);
+          return { rows: result.rows as Row[], rowCount: result.rowCount };
+        },
+        release: () => client.release(),
+      };
+    },
   };
+  const db = new PostgresProvisioningDatabase(pgPool);
   const service = new InstitutionInstallerService(
     new PostgresInstitutionConfigurationRegistry(db),
     new PostgresProvisioningOperationStore(db),
@@ -49,6 +60,7 @@ try {
   );
   const running = await listenInstallerServer({
     service, authenticator: adapters.authenticator,
+    runInInstitutionScope: (institutionId, work) => db.runInInstitutionScope(institutionId, work),
     host: process.env.BANKING_EOS_HOST ?? "127.0.0.1",
     port: process.env.PORT ? Number(process.env.PORT) : 8787,
   });
