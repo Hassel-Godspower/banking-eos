@@ -104,6 +104,9 @@
       setResult("Operation: " + status.operationId + "\nState: " + status.state + "\n" + status.steps.map(x => x.stepId + " — " + x.state + " (attempt " + x.attemptCount + ")").join("\n"), "success");
     } catch (error) { setResult(error.message, "error"); }
   });
+  $("operationId").addEventListener("input", () => {
+    $("refreshStatus").disabled = !$("operationId").value.trim();
+  });
   $("institutionId").addEventListener("change", () => {
     state.revision = null; state.operationId = null; state.approved = false;
     $("approveDraft").disabled = $("preparePlan").disabled = $("refreshStatus").disabled = true;
