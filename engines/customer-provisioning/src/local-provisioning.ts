@@ -160,7 +160,7 @@ export class LocalInstitutionProvisioningHandlers {
       this.db.query<{count:string}>("SELECT count(*)::text AS count FROM customer_provisioning.institution_role_profiles WHERE institution_id=$1 AND config_revision=$2 AND active=true",[plan.institutionId,plan.configRevision]),
       this.db.query<{count:string}>("SELECT count(*)::text AS count FROM customer_provisioning.institution_enabled_modules WHERE institution_id=$1 AND config_revision=$2 AND enabled=true",[plan.institutionId,plan.configRevision]),
     ]);
-    const ready = installation.rows[0]?.installation_state === "configuring" &&
+    const ready = ["configuring","ready"].includes(installation.rows[0]?.installation_state ?? "") &&
       Number(installation.rows[0]?.config_revision) === plan.configRevision &&
       snapshot.rows[0]?.content_digest === ref.contentDigest &&
       Number(units.rows[0]?.count) === setup.organisationUnits.length &&
