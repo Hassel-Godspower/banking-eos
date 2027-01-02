@@ -47,6 +47,32 @@
       setResult("Draft saved in your customer-managed database.\nRevision: " + saved.revision + "\nSHA-256: " + saved.contentDigest, "success");
     } catch (error) { setResult(error.message, "error"); }
   });
+  $("loadDraft").addEventListener("click", async () => {
+    try {
+      requireConnection();
+      const revision = Number($("revision").value);
+      if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Revision must be a positive whole number.");
+      const saved = await request("/api/installer/v1/institutions/" + encodeURIComponent(institutionId()) + "/configuration/" + revision);
+      const value = saved.content;
+      $("deploymentId").value = value.deploymentId;
+      $("legalName").value = value.legalName;
+      $("displayName").value = value.displayName;
+      $("institutionType").value = value.institutionType;
+      $("countryCode").value = value.jurisdiction.countryCode;
+      $("regulatoryRegions").value = value.jurisdiction.regulatoryRegions.join(", ");
+      $("locale").value = value.localisation.locale;
+      $("timeZone").value = value.localisation.timeZone;
+      $("currency").value = value.localisation.currency;
+      $("units").value = JSON.stringify(value.organisationUnits, null, 2);
+      $("roles").value = JSON.stringify(value.roleProfiles, null, 2);
+      $("modules").value = JSON.stringify(value.enabledModules, null, 2);
+      state.revision = saved.revision;
+      state.approved = false;
+      $("approveDraft").disabled = false;
+      $("preparePlan").disabled = true;
+      setResult("Saved draft restored from your customer-managed database.\\nRevision: " + saved.revision + "\\nSHA-256 verified: " + saved.contentDigest, "success");
+    } catch (error) { setResult(error.message, "error"); }
+  });
   $("approveDraft").addEventListener("click", async () => {
     try {
       requireConnection();
@@ -60,7 +86,8 @@
     try {
       requireConnection();
       if (!state.approved || !state.revision) throw new Error("Approve the configuration revision first.");
-      state.operationId = crypto.randomUUID();
+      state.operationId = $("operationId").value.trim() || crypto.randomUUID();
+      $("operationId").value = state.operationId;
       const plan = await request("/api/installer/v1/institutions/" + encodeURIComponent(institutionId()) + "/provisioning/operations", "POST", {
         revision: state.revision, operationId: state.operationId, plannedAt: new Date().toISOString()
       });
@@ -71,7 +98,8 @@
   $("refreshStatus").addEventListener("click", async () => {
     try {
       requireConnection();
-      if (!state.operationId) throw new Error("Prepare a provisioning plan first.");
+      state.operationId = $("operationId").value.trim();
+      if (!state.operationId) throw new Error("Enter an operation ID from a previously prepared plan.");
       const status = await request("/api/installer/v1/institutions/" + encodeURIComponent(institutionId()) + "/provisioning/operations/" + encodeURIComponent(state.operationId));
       setResult("Operation: " + status.operationId + "\nState: " + status.state + "\n" + status.steps.map(x => x.stepId + " — " + x.state + " (attempt " + x.attemptCount + ")").join("\n"), "success");
     } catch (error) { setResult(error.message, "error"); }
