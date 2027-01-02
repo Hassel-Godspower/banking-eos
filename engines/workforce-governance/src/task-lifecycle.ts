@@ -32,7 +32,7 @@ export class WorkforceTaskCommandService{
   if(!Array.isArray(i.evidence)||i.evidence.length>50||i.evidence.some(e=>!id(e.reference)||!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(e.mediaType)||!Number.isSafeInteger(e.sizeBytes)||e.sizeBytes<1||e.sizeBytes>26214400||!/^[a-f0-9]{64}$/i.test(e.sha256)))throw Error("Evidence metadata is invalid.");
   if(!await this.evidencePolicy.validate({institutionId:t.institutionId,employeeId:t.employeeId,evidence:i.evidence}))throw Error("Customer evidence policy rejected the evidence references.");
   const sop=await this.sops.getRevision({institutionId:t.institutionId,sopId:t.sopId,revision:t.sopRevision});
-  if(!sop||sop.institutionId!==t.institutionId||sop.sopId!==t.sopId||sop.revision!==t.sopRevision||sop.status==="retired")throw Error("The exact SOP revision pinned to this task is unavailable.");
+  if(!sop||sop.institutionId!==t.institutionId||sop.sopId!==t.sopId||sop.revision!==t.sopRevision)throw Error("The exact SOP revision pinned to this task is unavailable.");
   const completed=[...new Set(i.completedStepIds)];
   const next=submitSopTask({task:t,sop,actorId:i.principal.actorId,completedStepIds:completed,evidenceRefs:i.evidence.map(e=>e.reference),note:i.note,submittedAt:i.submittedAt});
   const result=await this.store.transition({institutionId:t.institutionId,taskId:t.taskId,expectedState:t.state,next,eventType:"task.submitted",actorType:"employee",actorId:i.principal.actorId,occurredAt:i.submittedAt,correlationId:i.correlationId,payload:{completedStepIds:completed,evidence:i.evidence,note:next.employeeNote??null}});
