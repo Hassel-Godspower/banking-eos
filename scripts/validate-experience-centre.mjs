@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../experience-centre/index.html", import.meta.url), "utf8");
-const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
-assert.equal(scripts.length, 1, "Experience Centre must have one inline application script");
-new Function(scripts[0][1]);
+const scriptStart = html.indexOf("<script>");
+const scriptEnd = html.indexOf("</script>", scriptStart + 8);
+assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "Experience Centre inline script must exist");
+assert.equal(html.indexOf("<script>", scriptEnd + 9), -1, "Experience Centre must have one inline application script");
+new Function(html.slice(scriptStart + 8, scriptEnd));
 const required = [
   "institution-form", "role-preview", "role-workspace", "advance-workflow",
   "run-installer-sim", "deployment-target", "installer-stages",
