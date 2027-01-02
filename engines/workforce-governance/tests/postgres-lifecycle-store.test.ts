@@ -5,7 +5,7 @@ const row={institution_id:"bank-01",task_id:"task-01",sop_id:"sop-01",sop_revisi
 function host(){
  const query=vi.fn(async(sql:string,_params?:unknown[]):Promise<{rows:unknown[];rowCount:number}>=>sql.includes("SELECT *")?{rows:[row],rowCount:1}:sql.startsWith("UPDATE")?{rows:[],rowCount:1}:{rows:[],rowCount:1});
  const client:WorkforcePgClient={query:query as unknown as WorkforcePgClient["query"]};
- const db:WorkforcePgTransactionHost={query,transaction:async work=>work(client)};
+ const db:WorkforcePgTransactionHost={query:query as unknown as WorkforcePgTransactionHost["query"],transaction:async work=>work(client)};
  return{db,query};
 }
 describe("PostgresTaskLifecycleStore institution context",()=>{
