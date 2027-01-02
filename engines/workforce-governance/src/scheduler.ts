@@ -150,7 +150,15 @@ export class DailySopScheduler {
           institutionId:input.institutionId, departmentUnitId:sop.departmentUnitId,
           roleProfileIds:sop.applicableRoleProfileIds, asOf:scheduledFor,
         });
+        const seenEmployees = new Set<string>();
         for (const person of roster) {
+          if (person.institutionId !== input.institutionId || person.departmentUnitId !== sop.departmentUnitId ||
+              !sop.applicableRoleProfileIds.includes(person.roleProfileId) || !person.active ||
+              !person.employeeId || !person.supervisorId || person.employeeId === person.supervisorId ||
+              seenEmployees.has(person.employeeId)) {
+            throw new Error("Roster adapter returned an inactive, duplicate, out-of-scope or self-supervised workforce assignment.");
+          }
+          seenEmployees.add(person.employeeId);
           result.eligibleAssignments++;
           const occurrence=createSopTaskOccurrence({
             sop, taskId:"pending", employeeId:person.employeeId, supervisorId:person.supervisorId,

@@ -162,7 +162,7 @@ export function createSopTaskOccurrence(input: {
   if (!id(input.taskId) || !id(input.employeeId) || !id(input.supervisorId)) throw new Error("Task, employee and supervisor IDs are required.");
   if (input.employeeId === input.supervisorId) throw new Error("An employee cannot be their own SOP supervisor.");
   if (!date(input.scheduledFor) || !date(input.dueAt) || Date.parse(input.dueAt) < Date.parse(input.scheduledFor)) throw new Error("Task schedule and due date are invalid.");
-  if (Date.parse(input.scheduledFor) < Date.parse(input.sop.effectiveFrom) || (input.sop.effectiveUntil && Date.parse(input.scheduledFor) > Date.parse(input.sop.effectiveUntil))) throw new Error("Task occurrence is outside the SOP effective period.");
+  if (Date.parse(input.scheduledFor) < Date.parse(input.sop.effectiveFrom) || (input.sop.effectiveUntil && Date.parse(input.scheduledFor) >= Date.parse(input.sop.effectiveUntil))) throw new Error("Task occurrence is outside the SOP effective period.");
   return {
     institutionId: input.sop.institutionId, taskId: input.taskId, sopId: input.sop.sopId,
     sopRevision: input.sop.revision, employeeId: input.employeeId,
