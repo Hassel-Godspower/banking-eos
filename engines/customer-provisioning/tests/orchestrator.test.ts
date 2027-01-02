@@ -17,6 +17,7 @@ class MemoryStore implements ProvisioningOperationStore {
   states = new Map<string, "pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">();
   operationState = "";
   async getStatus() { return null; }
+  async getPlan() { return plan; }
   async createOrGet() {}
   async claimStep(_institution: string, _op: string, s: ProvisioningStep): Promise<"claimed" | "already-succeeded" | "already-running"> {
     const state = this.states.get(s.id) ?? "pending";
@@ -54,6 +55,20 @@ describe("provisioning orchestrator", () => {
     const result = await new ProvisioningOrchestrator(store, executor).run(plan, context, { approvedExternalStepIds: new Set(["edge-route"]) });
     expect(result.state).toBe("ready");
     expect(executed).toEqual(["schema", "identity", "edge-route"]);
+  });
+
+  it("aborts a step when its configured timeout elapses and records a retryable failure", async () => {
+    const store = new MemoryStore();
+    const shortPlan = { ...plan, steps: [{ ...step("slow"), timeoutSeconds: 1 }] };
+    const executor: ProvisioningStepExecutor = {
+      execute: ({ signal }) => new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      }),
+    };
+    const result = await new ProvisioningOrchestrator(store, executor).run(shortPlan, context);
+    expect(result.state).toBe("failed-retryable");
+    expect(result.errorCode).toBe("STEP_TIMEOUT");
+    expect(store.states.get("slow")).toBe("failed-retryable");
   });
 
   it("refuses cross-institution operation context", async () => {
