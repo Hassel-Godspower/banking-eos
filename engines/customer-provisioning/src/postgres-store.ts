@@ -124,7 +124,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
          FROM inserted_operation
          RETURNING event_id
        )
-       SELECT plan_digest,institution_id
+       SELECT btrim(plan_digest) AS plan_digest,institution_id
        FROM customer_provisioning.provisioning_operations WHERE operation_id=$1`,
       [plan.operationId, plan.deploymentId, plan.institutionId, plan.configRevision, planDigest, JSON.stringify(plan), context.actorId, context.correlationId, context.occurredAt],
     );
