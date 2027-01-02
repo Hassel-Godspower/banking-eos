@@ -33,6 +33,7 @@ export interface ProvisioningOperationStore {
   markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId: string): Promise<void>;
   markOperationState(institutionId: string, operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void>;
   getStepState(institutionId: string, operationId: string, stepId: string): Promise<"pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">;
+  getStepAttemptCount(institutionId: string, operationId: string, stepId: string): Promise<number>;
 }
 
 export interface ProvisioningStepExecutor {
@@ -42,8 +43,6 @@ export interface ProvisioningStepExecutor {
 export interface ProvisioningRunOptions {
   /** Exact step IDs explicitly approved by an authorized customer operator. */
   approvedExternalStepIds?: ReadonlySet<string>;
-  /** Used when resuming a failed-retryable operation. Defaults to attempt one. */
-  attempt?: number;
   /** Stable identifier for this customer-managed worker process. */
   workerId?: string;
 }
@@ -131,7 +130,6 @@ export class ProvisioningOrchestrator {
     const skippedStepIds: string[] = [];
     const completed = new Set<string>();
     const pending = new Map(plan.steps.map((step) => [step.id, step]));
-    const attempt = options.attempt ?? 1;
     const workerId = options.workerId ?? randomUUID();
 
     while (pending.size) {
@@ -159,6 +157,11 @@ export class ProvisioningOrchestrator {
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_TERMINAL_FAILURE" };
       }
 
+      const attempt = (await this.store.getStepAttemptCount(plan.institutionId, plan.operationId, runnable.id)) + 1;
+      if (attempt > runnable.retry.maxAttempts) {
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
+        return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "MAX_ATTEMPTS_EXHAUSTED" };
+      }
       const claim = await this.store.claimStep(plan.institutionId, plan.operationId, runnable, attempt, { workerId, leaseSeconds: Math.max(30, runnable.timeoutSeconds + 15) });
       if (claim === "already-succeeded") {
         completed.add(runnable.id);
