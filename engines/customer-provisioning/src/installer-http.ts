@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { AddressInfo } from "node:net";
 import type { InstitutionInstallerService, InstallerActorContext } from "./installer-service.js";
+import type { ExternalStepApprovalService } from "./external-approvals.js";
 
 export interface InstallerRequestAuthenticator {
   /** Must verify the BE-004 session/token cryptographically and return trusted server-derived claims. */
@@ -11,6 +12,7 @@ export interface InstallerRequestAuthenticator {
 }
 export interface InstallerHttpOptions {
   service: InstitutionInstallerService;
+  externalApprovals: ExternalStepApprovalService;
   authenticator: InstallerRequestAuthenticator;
   runInInstitutionScope<T>(institutionId: string, work: () => Promise<T>): Promise<T>;
   host?: string;
@@ -167,6 +169,25 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
           institutionId, revision, operationId, plannedAt,
         }));
         send(res, 201, result); return;
+      }
+
+      match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/provisioning\/operations\/([^/]+)\/approvals(?:\/(revoke))?$/);
+      if (match) {
+        const institutionId = decodeURIComponent(match[1]);
+        const operationId = decodeURIComponent(match[2]);
+        if (req.method === "GET" && !match[3]) {
+          const records = await options.runInInstitutionScope(institutionId, () => options.externalApprovals.list(actor, institutionId, operationId));
+          send(res, 200, { approvals: records }); return;
+        }
+        if (req.method === "POST") {
+          const body = await jsonBody(req, limit);
+          if (!Array.isArray(body.stepIds) || body.stepIds.some(id => typeof id !== "string")) throw new HttpFailure(400, "stepIds must be an array of external step IDs.");
+          const records = await options.runInInstitutionScope(institutionId, () =>
+            match[3]
+              ? options.externalApprovals.revoke(actor, institutionId, operationId, body.stepIds as string[])
+              : options.externalApprovals.approve(actor, institutionId, operationId, body.stepIds as string[]));
+          send(res, 200, { approvals: records }); return;
+        }
       }
 
       match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/provisioning\/operations\/([^/]+)$/);
