@@ -30,6 +30,7 @@ describe("PostgreSQL provisioning adapters", () => {
     expect(db.calls[0]!.sql).toContain('step."idempotencyKey"');
     expect(db.calls[0]!.sql).toContain('AS step(id text, "idempotencyKey" text)');
     expect(db.calls[0]!.sql).toContain("inserted_audit AS");
+    expect(db.calls[0]!.sql).toContain("btrim(plan_digest) AS plan_digest");
   });
 
   it("rejects operation reuse across institution or changed plan", async () => {
