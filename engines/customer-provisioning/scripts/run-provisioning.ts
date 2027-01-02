@@ -91,7 +91,7 @@ try {
       !workerContext.correlationId.trim() || !Number.isFinite(Date.parse(workerContext.occurredAt))) {
     throw new Error("BE-004 adapter returned an invalid trusted worker context.");
   }
-  const result = await db.runInInstitutionScope(institutionId, () =>
+  const result = await db.runInInstitutionScopePerQuery(institutionId, () =>
     service.execute(workerContext, institutionId, operationId, "worker-" + randomUUID()));
   process.stdout.write(JSON.stringify({
     operationId: result.operationId, state: result.state,
