@@ -9,6 +9,7 @@
     "typecheck:provisioning": "pnpm --dir engines/customer-provisioning typecheck",
     "test:provisioning": "pnpm --dir engines/customer-provisioning test",
     "test:provisioning:integration": "pnpm --dir engines/customer-provisioning test:integration",
-    "test:experience-centre": "node scripts/validate-experience-centre.mjs"
+    "test:experience-centre": "node scripts/validate-experience-centre.mjs",
+    "install:customer": "pnpm --dir engines/customer-provisioning install:customer"
   }
 }
