@@ -77,6 +77,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       if (!actor) throw new HttpFailure(401, "Authentication required.");
       const now = Date.now();
       const key = actor.actorId + ":" + actor.institutionId;
+      if (requests.size > 10_000) for (const [identity, value] of requests) if (value.resetAt <= now) requests.delete(identity);
       const bucket = requests.get(key);
       if (!bucket || bucket.resetAt <= now) requests.set(key, { count: 1, resetAt: now + 60_000 });
       else if (++bucket.count > rate) throw new HttpFailure(429, "Rate limit exceeded.");
@@ -127,7 +128,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
     } catch (error) {
       if (error instanceof HttpFailure) { send(res, error.status, { error: error.message }); return; }
       const message = error instanceof Error ? error.message : "";
-      if (/denied|forbidden|not authorized|authorization/i.test(message)) { send(res, 403, { error: "The requested action is not authorized." }); return; }
+      if (/denied|forbidden|not authorized|authorization|access.?denied/i.test(message) || (error instanceof Error && /authorization|forbidden/i.test(error.name))) { send(res, 403, { error: "The requested action is not authorized." }); return; }
       if (/scope|approved configuration|draft configuration|revision|setup rejected|invalid|does not match/i.test(message)) {
         send(res, 409, { error: "The configuration request could not be completed.", detail: message.slice(0, 240) }); return;
       }
