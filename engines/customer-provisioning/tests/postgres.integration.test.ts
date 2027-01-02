@@ -200,8 +200,8 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       const revoked = await approvals.revoke(context, institutionId, operationId, [externalStep.id]);
       expect(revoked[0]?.status).toBe("revoked");
       expect(await store.getApprovedStepIds({ institutionId, operationId })).toEqual(new Set());
-      expect(await store.claimStep(institutionId, operationId, externalStep, 1, { workerId: "worker-after-revoke", leaseSeconds: 30 })).toBe("approval-required");
-      expect(await store.getStepState(institutionId, operationId, externalStep.id)).toBe("pending");
+      expect(await operations.claimStep(institutionId, operationId, externalStep, 1, { workerId: "worker-after-revoke", leaseSeconds: 30 })).toBe("approval-required");
+      expect(await operations.getStepState(institutionId, operationId, externalStep.id)).toBe("pending");
       expect((await approvals.list(context, institutionId, operationId))[0]?.status).toBe("revoked");
     });
   });
