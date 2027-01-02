@@ -165,3 +165,5 @@ export * from "./installer-service.js";
 
 export * from "./postgres-audit.js";
 export * from "./installer-http.js";
+
+export * from "./postgres-database.js";
