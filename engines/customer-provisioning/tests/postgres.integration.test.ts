@@ -89,6 +89,7 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       expect((await registry.getApproved(institutionId, 1))?.ref.contentDigest).toBe(draftDigest);
       const plan: ProvisioningPlan = { operationId, deploymentId: "deployment-" + randomUUID(), institutionId, configRevision: 1, steps: [step, { ...step, id: "recovery-step", idempotencyKey: "recovery-key-v1" }], plannedAt: new Date().toISOString(), requiresApproval: false };
       await store.createOrGet(plan, context);
+      expect(await store.getPlan(institutionId, operationId)).toEqual(plan);
       await expect(store.claimStep("another-institution", operationId, step, 1, { workerId: "wrong-tenant-worker", leaseSeconds: 30 })).rejects.toThrow("outside the institution scope");
     });
 
