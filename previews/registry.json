@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "updatedAt": "2027-01-02",
+  "previews": [
+    {
+      "id": "experience-centre",
+      "title": "Banking EOS Experience Centre",
+      "category": "Interactive demo",
+      "version": "v0.1",
+      "status": "published",
+      "description": "Explore installation readiness, institution setup, organisational structure, role-based workspaces, sample approvals and a synthetic management dashboard.",
+      "url": "/experience-centre/"
+    },
+    {
+      "id": "experience-centre-vercel",
+      "title": "Experience Centre — Vercel Preview",
+      "category": "Deployment preview",
+      "version": "Latest feature branch",
+      "status": "published",
+      "description": "Live hosted preview of the current Experience Centre build.",
+      "url": "https://banking-eos-experience-centre-rb444cp1r.vercel.app"
+    }
+  ]
+}
