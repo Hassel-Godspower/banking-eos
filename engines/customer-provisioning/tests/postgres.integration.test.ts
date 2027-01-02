@@ -151,12 +151,13 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
     await db.runInInstitutionScope(institutionA, async () => {
       expect(await registry.getApproved(institutionB, 1)).toBeNull();
       expect(await store.getStatus(institutionA, operationB)).toBeNull();
-      await expect(registry.saveDraft({
-        institutionId: institutionB, revision: 2, schemaVersion: "1.0", content: { legalName: "Cross Tenant Write" }, createdBy: "tenant-a-admin",
-      })).rejects.toThrow(/row-level security policy/);
-      await expect(new PostgresProvisioningAuditSink(db).record("cross-tenant.audit", {
-        actorId: "tenant-a-admin", institutionId: institutionB, correlationId: randomUUID(), occurredAt: new Date().toISOString(),
-      }, {})).rejects.toThrow(/row-level security policy/);
+    });
+    await expect(db.runInInstitutionScope(institutionA, () => registry.saveDraft({
+      institutionId: institutionB, revision: 2, schemaVersion: "1.0", content: { legalName: "Cross Tenant Write" }, createdBy: "tenant-a-admin",
+    }))).rejects.toThrow(/row-level security policy/);
+    await expect(db.runInInstitutionScope(institutionA, () => new PostgresProvisioningAuditSink(db).record("cross-tenant.audit", {
+      actorId: "tenant-a-admin", institutionId: institutionB, correlationId: randomUUID(), occurredAt: new Date().toISOString(),
+    }, {}))).rejects.toThrow(/row-level security policy/);
     });
   });
 });
