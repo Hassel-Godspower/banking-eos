@@ -21,7 +21,7 @@ Every candidate component must have a source-intake record, exact commit/version
 
 ## Initial documentation
 
-See `docs/` for product requirements, architecture, registries, engineering standards and roadmap; see `docs/EXPERIENCE-CENTRE.md` for the public product demo and conversion journey. The initial static interactive preview is in `experience-centre/`; `architecture/` for technical architecture; `governance/` for source acquisition and IP provenance; and `docs/adr/` for accepted architecture decisions.
+See `docs/` for product requirements, architecture, registries, engineering standards and roadmap; see `docs/CUSTOMER-INSTALLATION.md` for the customer-owned database installer, authenticated configuration console, runtime deployment and security boundaries; see `docs/EXPERIENCE-CENTRE.md` for the public product demo and conversion journey. The initial static interactive preview is in `experience-centre/`; `architecture/` for technical architecture; `governance/` for source acquisition and IP provenance; and `docs/adr/` for accepted architecture decisions.
 
 ## Initial implementation sequence
 
