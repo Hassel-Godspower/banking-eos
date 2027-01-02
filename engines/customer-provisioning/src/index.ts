@@ -162,3 +162,6 @@ export * from "./postgres-store.js";
 export * from "./institution-setup.js";
 
 export * from "./installer-service.js";
+
+export * from "./postgres-audit.js";
+export * from "./installer-http.js";
