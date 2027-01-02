@@ -47,15 +47,22 @@ Implemented:
 - Explicit approval flags for external identity and integration changes.
 - Unit tests for valid and invalid configurations and generated plans.
 
-Not yet implemented:
-- Authenticated installer API/UI and session management.
-- Server-side BE-004 authorization integration.
-- Complete institution configuration database migration.
-- Concrete infrastructure, identity-provider, integration and module executors.
-- Approval UI/signature, durable operation status API and stale-worker lease recovery.
-- End-to-end testing in a customer-managed environment.
+Implemented in the customer-owned installer milestone:
+- PostgreSQL schema installation for BE-001 and customer provisioning, with migration checksums and advisory locking.
+- Customer-hosted HTTP API and same-origin administrator console for configuration drafts, approval, plan preparation and operation status.
+- Injected BE-004 bearer authentication and authorization integration points; no fallback login or alternate permission model.
+- Immutable configuration revision persistence, digest verification before approval and customer-database audit events.
+- Transaction-scoped institution context and PostgreSQL row-level security for configuration, operations, steps and audit events.
+- Loopback-first server, body-size/rate limits, no-store/security headers and customer-owned Docker deployment example.
 
-This contract is an engineering foundation, not a production-ready installer.
+Still required before production acceptance:
+- A real, reviewed BE-004 adapter connected to the institution's identity and policy services.
+- Provider executors for infrastructure, identity-provider, integration and module provisioning, with external-step approval evidence and idempotency.
+- Stale-worker lease/heartbeat recovery, compensation and disaster-recovery testing.
+- Application generation, isolated build runner, source/license verification, artifact signing and employee app distribution.
+- Customer-specific TLS gateway, monitoring, backup/restore and penetration/security testing.
+
+The database installer and configuration/approval/plan/status workflow are executable foundations, not a complete production installer or completed infrastructure deployment.
 
 ## Authenticated installer service boundary
 
