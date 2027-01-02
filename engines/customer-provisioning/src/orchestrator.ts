@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "./index.js";
 
 export type StepClaim = "claimed" | "already-succeeded" | "already-running";
@@ -8,6 +9,8 @@ export interface ProvisioningStepStatus {
   attemptCount: number;
   errorCode?: string;
   updatedAt: string;
+  leaseOwner?: string;
+  leaseExpiresAt?: string;
 }
 export interface ProvisioningOperationStatus {
   operationId: string;
@@ -24,15 +27,15 @@ export interface ProvisioningOperationStore {
   /** Atomically create an operation or return the existing operation for this operationId. */
   createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void>;
   /** Atomically claim a step using its idempotency key; concurrent workers must not both claim it. */
-  claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim>;
-  markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string): Promise<void>;
-  markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void>;
+  claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number, lease: { workerId: string; leaseSeconds: number }): Promise<StepClaim>;
+  markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string, workerId?: string): Promise<void>;
+  markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId?: string): Promise<void>;
   markOperationState(institutionId: string, operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void>;
   getStepState(institutionId: string, operationId: string, stepId: string): Promise<"pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">;
 }
 
 export interface ProvisioningStepExecutor {
-  execute(input: { plan: ProvisioningPlan; step: ProvisioningStep; context: AuditContext }): Promise<{ outputDigest?: string }>;
+  execute(input: { plan: ProvisioningPlan; step: ProvisioningStep; context: AuditContext; signal: AbortSignal }): Promise<{ outputDigest?: string }>;
 }
 
 export interface ProvisioningRunOptions {
@@ -40,6 +43,8 @@ export interface ProvisioningRunOptions {
   approvedExternalStepIds?: ReadonlySet<string>;
   /** Used when resuming a failed-retryable operation. Defaults to attempt one. */
   attempt?: number;
+  /** Stable identifier for this customer-managed worker process. */
+  workerId?: string;
 }
 
 export interface ProvisioningRunResult {
@@ -126,6 +131,7 @@ export class ProvisioningOrchestrator {
     const completed = new Set<string>();
     const pending = new Map(plan.steps.map((step) => [step.id, step]));
     const attempt = options.attempt ?? 1;
+    const workerId = options.workerId ?? randomUUID();
 
     while (pending.size) {
       const runnable = [...pending.values()].find((step) => step.dependsOn.every((id) => completed.has(id)));
@@ -152,7 +158,7 @@ export class ProvisioningOrchestrator {
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_TERMINAL_FAILURE" };
       }
 
-      const claim = await this.store.claimStep(plan.institutionId, plan.operationId, runnable, attempt);
+      const claim = await this.store.claimStep(plan.institutionId, plan.operationId, runnable, attempt, { workerId, leaseSeconds: Math.max(30, runnable.timeoutSeconds + 15) });
       if (claim === "already-succeeded") {
         completed.add(runnable.id);
         skippedStepIds.push(runnable.id);
@@ -164,18 +170,30 @@ export class ProvisioningOrchestrator {
         return { operationId: plan.operationId, state: "failed-retryable", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_ALREADY_RUNNING" };
       }
 
+      const controller = new AbortController();
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        const output = await this.executor.execute({ plan, step: runnable, context });
-        await this.store.markStepSucceeded(plan.institutionId, plan.operationId, runnable.id, output.outputDigest);
+        const output = await Promise.race([
+          this.executor.execute({ plan, step: runnable, context, signal: controller.signal }),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => {
+              controller.abort(new Error("STEP_TIMEOUT"));
+              reject(Object.assign(new Error("Provisioning step exceeded its configured timeout."), { name: "STEP_TIMEOUT" }));
+            }, runnable.timeoutSeconds * 1000);
+          }),
+        ]);
+        await this.store.markStepSucceeded(plan.institutionId, plan.operationId, runnable.id, output.outputDigest, workerId);
         completed.add(runnable.id);
         completedStepIds.push(runnable.id);
         pending.delete(runnable.id);
       } catch (error) {
         const errorCode = error instanceof Error ? error.name || "STEP_EXECUTION_FAILED" : "STEP_EXECUTION_FAILED";
         const retryable = attempt < runnable.retry.maxAttempts;
-        await this.store.markStepFailed(plan.institutionId, plan.operationId, runnable.id, errorCode, retryable);
+        await this.store.markStepFailed(plan.institutionId, plan.operationId, runnable.id, errorCode, retryable, workerId);
         await this.store.markOperationState(plan.institutionId, plan.operationId, retryable ? "failed-retryable" : "failed-terminal");
         return { operationId: plan.operationId, state: retryable ? "failed-retryable" : "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode };
+      } finally {
+        if (timeout) clearTimeout(timeout);
       }
     }
 
