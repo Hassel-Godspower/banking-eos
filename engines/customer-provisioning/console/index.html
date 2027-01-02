@@ -72,6 +72,17 @@
         <label class="operation-id">Operation ID<input id="operationId" autocomplete="off" placeholder="Paste a previously prepared operation ID"></label>
       </div>
       <div id="result" class="result" role="status" aria-live="polite">Connect with your BE-004 administrator token to begin. No changes have been made.</div>
+      <div id="externalApprovals" class="approval-panel" hidden>
+        <h3>External change approvals</h3>
+        <p class="hint">Only plan steps explicitly marked as external changes appear here. Approval and revocation are checked by BE-004 and stored in your institution database.</p>
+        <div id="externalStepList" class="approval-list"></div>
+        <div class="actions">
+          <button id="approveExternalSteps" class="primary" type="button">Approve selected external steps</button>
+          <button id="revokeExternalSteps" type="button">Revoke selected approvals</button>
+          <button id="refreshApprovals" type="button">Refresh approval state</button>
+        </div>
+        <div id="approvalResult" class="result" role="status" aria-live="polite">Prepare a plan containing external changes to review its approvals.</div>
+      </div>
     </section>
     <footer><span>Banking EOS · HighValue Solutions</span><span>Customer-hosted · No HighValue data tenancy</span></footer>
   </main>
