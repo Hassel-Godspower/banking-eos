@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { PostgresProvisioningDatabase, type ProvisioningPgPool } from "../src/postgres-database.js";
-import { PostgresInstitutionConfigurationRegistry, PostgresProvisioningOperationStore, type ProvisioningPgQueryable } from "../src/postgres-store.js";
+import { PostgresInstitutionConfigurationRegistry, PostgresProvisioningOperationStore, computeContentDigest } from "../src/postgres-store.js";
 import { PostgresProvisioningAuditSink } from "../src/postgres-audit.js";
 import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "../src/index.js";
 
@@ -82,6 +82,7 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       const persistedDraft = await registry.getDraft(institutionId, 1);
       expect(persistedDraft).not.toBeNull();
       expect(persistedDraft?.contentDigest).toBe(draftDigest);
+      expect(computeContentDigest(persistedDraft?.content)).toBe(draftDigest);
       const approved = await registry.approve({ institutionId, revision: 1, actorId: "test-approver", approvedAt: new Date().toISOString() });
       expect(approved.approvedBy).toBe("test-approver");
       expect((await registry.getApproved(institutionId, 1))?.ref.contentDigest).toBe(draftDigest);
