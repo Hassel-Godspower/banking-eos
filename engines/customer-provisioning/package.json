@@ -11,7 +11,8 @@
     "test": "vitest run --exclude tests/postgres.integration.test.ts",
     "test:integration": "vitest run tests/postgres.integration.test.ts",
     "install:customer": "node scripts/install.mjs",
-    "start:customer": "tsx scripts/start-server.ts"
+    "start:customer": "tsx scripts/start-server.ts",
+    "run:provisioning": "tsx scripts/run-provisioning.ts"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
