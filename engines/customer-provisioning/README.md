@@ -29,3 +29,46 @@ The SQL migration intentionally does not create login roles or grant runtime per
 
 `tests/postgres.integration.test.ts` applies the provisioning schema to the CI PostgreSQL 16 service and verifies configuration approval, approved-revision lookup, atomic competing step claims, durable success state and rejection of operations based on unapproved revisions. Run with `BE001_TEST_DATABASE_URL` set to a disposable PostgreSQL database.
 All operation-store state reads and transitions are scoped by both operation ID and institution ID. The PostgreSQL adapter refuses cross-institution step claims and state changes; the integration suite exercises this boundary.
+
+
+## Customer-owned installation and configuration workflow
+
+### 1. Install the customer database schema
+
+Run the installer from the repository root against a PostgreSQL 14+ database owned and administered by the customer:
+
+```sh
+DATABASE_URL='postgresql://<installer-user>:<password>@<customer-db-host>:5432/<database>' pnpm install:customer
+```
+
+The installer applies BE-001 Institutional Core migrations first, then customer-provisioning migrations. It records SHA-256 checksums in a customer-owned migration ledger, serializes concurrent installers with an advisory lock, and refuses modified previously-applied migrations. Remote database connections require TLS certificate verification. TLS disablement is restricted to loopback development hosts.
+
+Use a dedicated migration identity; do not use the application's runtime database role for schema installation.
+
+### 2. Host the authenticated installer API
+
+The exported `createInstallerServer` / `listenInstallerServer` functions provide customer-hosted endpoints for saving drafts, approving configuration revisions, preparing provisioning plans and reading operation status. The server binds to loopback by default. Non-loopback binding requires an explicit opt-in and a customer-managed TLS/authentication gateway.
+
+The host must inject a BE-004-backed `InstallerRequestAuthenticator` which verifies the credential and derives actor, institution and correlation context from trusted identity claims. The installer service separately invokes the injected authorization boundary for each operation. No development login, static admin password, trusted identity header or alternate permission store is provided.
+
+### 3. Configure and approve an institution
+
+A customer administrator submits the institution setup document to the drafts endpoint. The service validates it, checks institution scope, stores an immutable revision and writes an audit event in the customer's database. Approval re-reads and revalidates the stored draft, checks its content digest, then performs a conditional draft-to-approved transition. The approver is taken from the authenticated server context.
+
+### 4. Prepare and inspect provisioning
+
+Only an approved revision can be converted into a durable provisioning plan. The operation store binds the operation ID to the institution, approved revision and plan digest. The status endpoint returns institution-scoped operation and step states.
+
+### API routes
+
+- `POST /api/installer/v1/institutions/{institutionId}/configuration/drafts`
+- `POST /api/installer/v1/institutions/{institutionId}/configuration/{revision}/approve`
+- `POST /api/installer/v1/institutions/{institutionId}/provisioning/operations`
+- `GET /api/installer/v1/institutions/{institutionId}/provisioning/operations/{operationId}`
+- `GET /healthz`
+
+The customer database contains the institution configuration, operation records and installer audit events. HighValue does not receive or host these records through this runtime.
+
+### Explicit boundary
+
+This release makes schema installation and the authenticated configuration/approval/plan/status API executable once the customer supplies its BE-004 authenticator/authorization adapter and customer-managed PostgreSQL connection. It does not yet execute infrastructure, identity-provider, core-banking or network changes; generate employee apps; create public links; or distribute a signed native installer. Provider executors, stale-worker lease recovery, approval evidence for external steps, hardened deployment packaging and customer-environment end-to-end security testing remain required before production acceptance.
