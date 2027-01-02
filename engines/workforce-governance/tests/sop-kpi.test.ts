@@ -20,7 +20,7 @@ const task = () => createSopTaskOccurrence({
 describe("SOP lifecycle", () => {
   it("validates published SOPs with independent approval", () => {
     expect(validateSopDefinition(sop)).toEqual([]);
-    expect(validateSopDefinition({ ...sop, approvedBy: sop.authoredBy })).toContain("Published SOP requires approval by someone other than its author.");
+    expect(validateSopDefinition({ ...sop, approvedBy: sop.authoredBy })).toContain("Published SOP requires a timestamped approval by someone other than its author.");
   });
   it("creates stable idempotent employee occurrences", () => {
     expect(task().idempotencyKey).toBe(task().idempotencyKey);
