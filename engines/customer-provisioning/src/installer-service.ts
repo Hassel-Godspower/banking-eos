@@ -63,7 +63,9 @@ export class InstitutionInstallerService {
     return draft;
   }
 
-  async getDraft(actor: InstallerActorContext, institutionId: string, revision: number): Promise<InstitutionConfigurationDraftRef & { content: unknown }> {
+  async getDraft(actor: InstallerActorContext, institutionId: string, revision: number): Promise<InstitutionConfigurationDraftRef & {
+    content: unknown; status: "draft" | "approved"; approvedBy?: string; approvedAt?: string;
+  }> {
     this.assertActorScope(actor, institutionId);
     await this.authorization.assertAllowed({
       actorId: actor.actorId, institutionId, action: "institution.configuration.read",
@@ -71,17 +73,25 @@ export class InstitutionInstallerService {
     });
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid configuration revision.");
     const draft = await this.configurations.getDraft(institutionId, revision);
-    if (!draft) throw new Error("Configuration draft was not found in the authorized institution scope.");
-    const validation = validateInstitutionSetup(draft.content);
-    if (!validation.valid || (draft.content as InstitutionSetup).institutionId !== institutionId) {
-      throw new Error("Stored configuration draft failed validation.");
+    const approved = draft ? null : await this.configurations.getApproved(institutionId, revision);
+    const content = draft?.content ?? approved?.content;
+    const storedDigest = draft?.contentDigest ?? approved?.ref.contentDigest;
+    const schemaVersion = draft?.schemaVersion ?? approved?.ref.schemaVersion;
+    if (content === undefined || !storedDigest || !schemaVersion) {
+      throw new Error("Configuration revision was not found in the authorized institution scope.");
     }
-    const contentDigest = computeContentDigest(draft.content);
-    if (contentDigest !== draft.contentDigest) throw new Error("Configuration draft integrity check failed.");
-    await this.audit.record("institution.configuration.draft-read", actor, {
-      revision, contentDigest,
-    });
-    return { institutionId, revision, schemaVersion: draft.schemaVersion, contentDigest, content: draft.content };
+    const validation = validateInstitutionSetup(content);
+    if (!validation.valid || (content as InstitutionSetup).institutionId !== institutionId) {
+      throw new Error("Stored configuration revision failed validation.");
+    }
+    const contentDigest = computeContentDigest(content);
+    if (contentDigest !== storedDigest) throw new Error("Configuration revision integrity check failed.");
+    await this.audit.record("institution.configuration.revision-read", actor, { revision, contentDigest });
+    return {
+      institutionId, revision, schemaVersion, contentDigest, content,
+      status: approved ? "approved" : "draft",
+      ...(approved ? { approvedBy: approved.ref.approvedBy, approvedAt: approved.ref.approvedAt } : {}),
+    };
   }
 
   async approveDraft(actor: InstallerActorContext, institutionId: string, revision: number): Promise<InstitutionConfigurationRef> {
