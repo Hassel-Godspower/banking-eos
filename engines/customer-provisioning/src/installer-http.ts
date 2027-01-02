@@ -12,6 +12,7 @@ export interface InstallerRequestAuthenticator {
 export interface InstallerHttpOptions {
   service: InstitutionInstallerService;
   authenticator: InstallerRequestAuthenticator;
+  runInInstitutionScope<T>(institutionId: string, work: () => Promise<T>): Promise<T>;
   host?: string;
   port?: number;
   maxBodyBytes?: number;
@@ -127,7 +128,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
         const institutionId = decodeURIComponent(match[1]);
         const body = await jsonBody(req, limit);
         if (!positiveInteger(body.revision) || !("setup" in body)) throw new HttpFailure(400, "revision and setup are required.");
-        const result = await options.service.saveDraft(actor, { institutionId, revision: body.revision, setup: body.setup });
+        const result = await options.runInInstitutionScope(institutionId, () => options.service.saveDraft(actor, { institutionId, revision: body.revision, setup: body.setup }));
         send(res, 201, result); return;
       }
 
@@ -136,7 +137,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
         const institutionId = decodeURIComponent(match[1]);
         const revision = Number(match[2]);
         if (!positiveInteger(revision)) throw new HttpFailure(400, "Invalid configuration revision.");
-        const result = await options.service.approveDraft(actor, institutionId, revision);
+        const result = await options.runInInstitutionScope(institutionId, () => options.service.approveDraft(actor, institutionId, revision));
         send(res, 200, result); return;
       }
 
@@ -147,9 +148,9 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
         if (!positiveInteger(body.revision) || typeof body.operationId !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(body.operationId) || typeof body.plannedAt !== "string") {
           throw new HttpFailure(400, "A positive revision, safe operationId and plannedAt timestamp are required.");
         }
-        const result = await options.service.prepareProvisioning(actor, {
+        const result = await options.runInInstitutionScope(institutionId, () => options.service.prepareProvisioning(actor, {
           institutionId, revision: body.revision, operationId: body.operationId, plannedAt: body.plannedAt,
-        });
+        }));
         send(res, 201, result); return;
       }
 
@@ -157,7 +158,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       if (req.method === "GET" && match) {
         const institutionId = decodeURIComponent(match[1]);
         const operationId = decodeURIComponent(match[2]);
-        const result = await options.service.getProvisioningStatus(actor, institutionId, operationId);
+        const result = await options.runInInstitutionScope(institutionId, () => options.service.getProvisioningStatus(actor, institutionId, operationId));
         send(res, 200, result); return;
       }
       send(res, 404, { error: "Not found." });
