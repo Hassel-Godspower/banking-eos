@@ -14,6 +14,9 @@ on:
     paths:
       - "engines/institutional-core/**"
       - "engines/customer-provisioning/**"
+      - "experience-centre/**"
+      - "scripts/validate-experience-centre.mjs"
+      - "docs/EXPERIENCE-CENTRE.md"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
       - "pnpm-workspace.yaml"
