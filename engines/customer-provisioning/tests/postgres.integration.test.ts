@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { PostgresInstitutionConfigurationRegistry, PostgresProvisioningOperationStore, type ProvisioningPgQueryable } from "../src/postgres-store.js";
+import { PostgresProvisioningAuditSink } from "../src/postgres-audit.js";
 import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "../src/index.js";
 
 const connectionString = process.env.BE001_TEST_DATABASE_URL;
@@ -19,9 +20,12 @@ beforeAll(async () => {
   if (!connectionString) throw new Error("BE001_TEST_DATABASE_URL is required for provisioning PostgreSQL integration tests.");
   const migration = readFileSync(new URL("../migrations/0001_customer_provisioning.sql", import.meta.url), "utf8");
   await pool.query(migration);
+  const auditMigration = readFileSync(new URL("../migrations/0002_installer_audit.sql", import.meta.url), "utf8");
+  await pool.query(auditMigration);
 });
 afterAll(async () => {
   for (const item of cleanup) {
+    await pool.query("DELETE FROM customer_provisioning.installer_audit_events WHERE institution_id=$1", [item.institutionId]);
     if (item.operationId) {
       await pool.query("DELETE FROM customer_provisioning.provisioning_audit_events WHERE operation_id=$1", [item.operationId]);
       await pool.query("DELETE FROM customer_provisioning.provisioning_steps WHERE operation_id=$1", [item.operationId]);
@@ -59,6 +63,9 @@ describe("PostgreSQL customer provisioning persistence", () => {
     await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output");
     expect(await store.getStepState(institutionId, operationId, step.id)).toBe("succeeded");
     await store.markOperationState(institutionId, operationId, "ready");
+    const status = await store.getStatus(institutionId, operationId);
+    expect(status?.state).toBe("ready");
+    expect(status?.steps[0]?.state).toBe("succeeded");
   });
 
   it("refuses to create an operation from an unapproved configuration revision", async () => {
@@ -70,4 +77,19 @@ describe("PostgreSQL customer provisioning persistence", () => {
     const context: AuditContext = { actorId: "test-operator", institutionId, correlationId: randomUUID(), occurredAt: new Date().toISOString() };
     await expect(new PostgresProvisioningOperationStore(db).createOrGet(plan, context)).rejects.toThrow("already bound");
   });
+
+  it("persists installer audit events in the customer database", async () => {
+    const institutionId = "audit-" + randomUUID();
+    cleanup.push({ institutionId });
+    const context: AuditContext = { actorId: "customer-admin", institutionId, correlationId: randomUUID(), occurredAt: new Date().toISOString() };
+    await new PostgresProvisioningAuditSink(db).record("institution.configuration.draft-saved", context, {
+      revision: 1, contentDigest: "f".repeat(64),
+    });
+    const result = await pool.query(
+      "SELECT event_type,actor_id,details->>'revision' AS revision FROM customer_provisioning.installer_audit_events WHERE institution_id=$1",
+      [institutionId],
+    );
+    expect(result.rows[0]).toEqual({ event_type: "institution.configuration.draft-saved", actor_id: "customer-admin", revision: "1" });
+  });
+
 });
