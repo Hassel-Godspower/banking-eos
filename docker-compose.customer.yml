@@ -15,6 +15,7 @@ services:
       - /tmp:rw,noexec,nosuid,size=32m
     environment:
       DATABASE_URL: ${DATABASE_URL:?Provide the customer-managed PostgreSQL URL through the deployment secret manager}
+      BANKING_EOS_DATABASE_ROLE: ${BANKING_EOS_DATABASE_ROLE:?Provide the pre-created least-privilege runtime role}
       BANKING_EOS_BE004_ADAPTER: /run/banking-eos/be004-installer-adapter.mjs
       BANKING_EOS_HOST: 0.0.0.0
       BANKING_EOS_ALLOW_PRIVATE_BIND: "true"
