@@ -15,6 +15,12 @@ export interface SopStep {
   required: boolean;
   evidenceRequired: boolean;
 }
+export interface SopScheduleRule {
+  /** ISO weekday numbers: Monday=1 ... Sunday=7. */
+  weekdays?: number[];
+  /** Calendar day 1..31 for monthly SOPs. */
+  dayOfMonth?: number;
+}
 export interface SopDefinition {
   institutionId: string;
   sopId: string;
@@ -25,6 +31,7 @@ export interface SopDefinition {
   cadence: SopCadence;
   timeZone: string;
   dueTimeLocal?: string;
+  scheduleRule?: SopScheduleRule;
   steps: SopStep[];
   effectiveFrom: string;
   effectiveUntil?: string;

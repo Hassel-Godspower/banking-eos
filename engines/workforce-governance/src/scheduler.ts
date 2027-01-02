@@ -99,11 +99,11 @@ function weekday(key: string): number {
 function isDueOn(sop: SopDefinition, key: string): boolean {
   if (sop.cadence === "daily") return true;
   if (sop.cadence === "weekly") {
-    const configured = (sop as SopDefinition & { scheduleRule?: SopScheduleRule }).scheduleRule?.weekdays ?? [1];
+    const configured = sop.scheduleRule?.weekdays ?? [1];
     return configured.includes(weekday(key));
   }
   if (sop.cadence === "monthly") {
-    const configured = (sop as SopDefinition & { scheduleRule?: SopScheduleRule }).scheduleRule?.dayOfMonth ?? 1;
+    const configured = sop.scheduleRule?.dayOfMonth ?? 1;
     return parseDateKey(key).day === configured;
   }
   return false;
@@ -134,17 +134,6 @@ export class DailySopScheduler {
       const through = localDateAt(input.windowEnd, sop.timeZone);
       const days = Math.round((Date.parse(through+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/86_400_000)+1;
       if (days > this.maxWindowDays) throw new Error("Schedule window exceeds the configured maximum of "+this.maxWindowDays+" calendar days.");
-      const roster = await this.source.listEligibleAssignees({
-        institutionId:input.institutionId, departmentUnitId:sop.departmentUnitId,
-        roleProfileIds:sop.applicableRoleProfileIds, asOf:input.windowStart,
-      });
-      for (const person of roster) {
-        if (person.institutionId !== input.institutionId || person.departmentUnitId !== sop.departmentUnitId ||
-            !sop.applicableRoleProfileIds.includes(person.roleProfileId) || !person.active ||
-            !person.employeeId || !person.supervisorId || person.employeeId === person.supervisorId) {
-          throw new Error("Roster adapter returned an inactive, out-of-scope or invalid workforce assignment.");
-        }
-      }
       for (let offset=0; offset<days; offset++) {
         const key=addCalendarDays(from,offset);
         const dueAt=localDateTimeToUtc(key,sop.dueTimeLocal ?? "23:59",sop.timeZone);
@@ -155,6 +144,12 @@ export class DailySopScheduler {
         if (!isDueOn(sop,key)) { result.skippedByCadence++; continue; }
         if (Date.parse(scheduledFor)<Date.parse(sop.effectiveFrom) ||
             (sop.effectiveUntil && Date.parse(scheduledFor)>=Date.parse(sop.effectiveUntil))) continue;
+        // Resolve roster as-of each occurrence date so transfers, exits and supervisor changes
+        // during a multi-day scheduling window are not frozen to its first day.
+        const roster = await this.source.listEligibleAssignees({
+          institutionId:input.institutionId, departmentUnitId:sop.departmentUnitId,
+          roleProfileIds:sop.applicableRoleProfileIds, asOf:scheduledFor,
+        });
         for (const person of roster) {
           result.eligibleAssignments++;
           const occurrence=createSopTaskOccurrence({

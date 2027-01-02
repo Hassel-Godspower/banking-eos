@@ -31,6 +31,8 @@ Every candidate component must have a source-intake record, exact commit/version
 
 ## Workforce SOP and KPI
 
+- **Timezone-aware task scheduler:** `engines/workforce-governance/src/scheduler.ts` generates bounded, idempotent employee task occurrences from approved SOP schedules. See `docs/WORKFORCE-SCHEDULER.md`.
+
 - **SOP-to-task workflow:** `engines/workforce-governance/` provides versioned SOP contracts, employee task submission, supervisor confirmation/return guards, KPI assessment helpers and institution-scoped schema foundations. See `docs/WORKFORCE-SOP-KPI.md` for the workflow and current implementation boundary.
 
 ## Initial documentation
