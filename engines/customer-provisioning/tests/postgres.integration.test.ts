@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { PostgresInstitutionConfigurationRegistry, PostgresProvisioningOperationStore, type ProvisioningPgQueryable } from "../src/postgres-store.js";
 import { PostgresProvisioningAuditSink } from "../src/postgres-audit.js";
+import { computeContentDigest } from "../src/postgres-store.js";
 import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "../src/index.js";
 
 const connectionString = process.env.BE001_TEST_DATABASE_URL;
@@ -49,6 +50,9 @@ describe("PostgreSQL customer provisioning persistence", () => {
     const registry = new PostgresInstitutionConfigurationRegistry(db);
     const draft = await registry.saveDraft({ institutionId, revision: 1, schemaVersion: "1.0", content: { legalName: "Integration Bank", departments: ["risk", "operations"] }, createdBy: "test-operator" });
     expect(draft.contentDigest).toMatch(/^[a-f0-9]{64}$/);
+    const persistedDraft = await registry.getDraft(institutionId, 1);
+    expect(persistedDraft).not.toBeNull();
+    expect(computeContentDigest(persistedDraft?.content)).toBe(draft.contentDigest);
     const approved = await registry.approve({ institutionId, revision: 1, actorId: "test-approver", approvedAt: new Date().toISOString() });
     expect(approved.approvedBy).toBe("test-approver");
     expect((await registry.getApproved(institutionId, 1))?.ref.contentDigest).toBe(draft.contentDigest);
