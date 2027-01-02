@@ -12,6 +12,8 @@
     "test:experience-centre": "node scripts/validate-experience-centre.mjs",
     "install:customer": "pnpm --dir engines/customer-provisioning install:customer",
     "start:customer": "pnpm --dir engines/customer-provisioning start:customer",
-    "test:homepage-previews": "node scripts/validate-homepage-previews.mjs"
+    "test:homepage-previews": "node scripts/validate-homepage-previews.mjs",
+    "typecheck:workforce-governance": "pnpm --dir engines/workforce-governance typecheck",
+    "test:workforce-governance": "pnpm --dir engines/workforce-governance test"
   }
 }

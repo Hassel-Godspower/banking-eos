@@ -29,6 +29,10 @@ HighValue Solutions will evaluate existing open-source repositories and commerci
 
 Every candidate component must have a source-intake record, exact commit/version, licence and dependency audit, security review, provenance, reuse decision and adaptation history. No component is accepted into the product without review.
 
+## Workforce SOP and KPI
+
+- **SOP-to-task workflow:** `engines/workforce-governance/` provides versioned SOP contracts, employee task submission, supervisor confirmation/return guards, KPI assessment helpers and institution-scoped schema foundations. See `docs/WORKFORCE-SOP-KPI.md` for the workflow and current implementation boundary.
+
 ## Initial documentation
 
 See `docs/` for product requirements, architecture, registries, engineering standards and roadmap; see `docs/CUSTOMER-INSTALLATION.md` for the customer-owned database installer and security boundaries; see `docs/IPE-PROVISIONING-EXECUTION.md` for the worker execution, leases and handler model; see `docs/IPE-LOCAL-PROVISIONING.md` for the built-in local institution record handlers; and see `docs/EXPERIENCE-CENTRE.md` for the public demo and preview gallery. The interactive preview is in `experience-centre/`; `architecture/` contains technical architecture; `governance/` contains source acquisition and IP provenance; and `docs/adr/` contains accepted architecture decisions.
