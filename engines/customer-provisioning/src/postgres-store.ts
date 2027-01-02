@@ -134,8 +134,9 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     const steps = await this.db.query<{
       step_id: string; state: ProvisioningOperationStatus["steps"][number]["state"];
       attempt_count: number; error_code: string | null; updated_at: Date | string;
+      lease_owner: string | null; lease_expires_at: Date | string | null;
     }>(
-      `SELECT s.step_id,s.state,s.attempt_count,s.error_code,s.updated_at
+      `SELECT s.step_id,s.state,s.attempt_count,s.error_code,s.updated_at,s.lease_owner,s.lease_expires_at
        FROM customer_provisioning.provisioning_steps s
        JOIN customer_provisioning.provisioning_operations o ON o.operation_id=s.operation_id
        WHERE s.operation_id=$1 AND o.institution_id=$2 ORDER BY s.step_id`,
@@ -148,6 +149,8 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
       steps: steps.rows.map(step => ({
         stepId: step.step_id, state: step.state, attemptCount: Number(step.attempt_count),
         ...(step.error_code ? { errorCode: step.error_code } : {}), updatedAt: iso(step.updated_at),
+        ...(step.lease_owner ? { leaseOwner: step.lease_owner } : {}),
+        ...(step.lease_expires_at ? { leaseExpiresAt: iso(step.lease_expires_at) } : {}),
       })),
     };
   }
@@ -196,15 +199,20 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     }
   }
 
-  async claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim> {
+  async claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number, lease: { workerId: string; leaseSeconds: number }): Promise<StepClaim> {
+    if (!lease.workerId.trim() || !Number.isInteger(lease.leaseSeconds) || lease.leaseSeconds < 1 || lease.leaseSeconds > 7200) {
+      throw new Error("A worker identity and bounded lease duration are required.");
+    }
     const claimed = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
-       SET state='running',attempt_count=$4,started_at=now(),updated_at=now(),error_code=NULL
-       WHERE operation_id=$1 AND step_id=$3 AND state IN ('pending','failed-retryable')
+       SET state='running',attempt_count=$4,started_at=now(),updated_at=now(),error_code=NULL,
+           lease_owner=$5,lease_expires_at=now()+($6::text || ' seconds')::interval,heartbeat_at=now()
+       WHERE operation_id=$1 AND step_id=$3
+         AND (state IN ('pending','failed-retryable') OR (state='running' AND lease_expires_at <= now()))
          AND attempt_count = $4 - 1
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
-      [operationId, institutionId, step.id, attempt],
+      [operationId, institutionId, step.id, attempt, lease.workerId, lease.leaseSeconds],
     );
     if ((claimed.rowCount ?? 0) > 0) return "claimed";
     const current = await this.db.query<StepRow>(
@@ -218,26 +226,27 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     return "already-running";
   }
 
-  async markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string): Promise<void> {
+  async markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string, workerId?: string): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
-       SET state='succeeded',output_digest=$4,error_code=NULL,completed_at=now(),updated_at=now()
-       WHERE operation_id=$1 AND step_id=$3 AND state='running'
+       SET state='succeeded',output_digest=$4,error_code=NULL,completed_at=now(),updated_at=now(),
+           lease_owner=NULL,lease_expires_at=NULL
+       WHERE operation_id=$1 AND step_id=$3 AND state='running' AND ($5::text IS NULL OR lease_owner=$5)
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
-      [operationId, institutionId, stepId, outputDigest ?? null],
+      [operationId, institutionId, stepId, outputDigest ?? null, workerId ?? null],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Step success transition lost its running claim.");
   }
 
-  async markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void> {
+  async markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId?: string): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
-       SET state=$4,error_code=$5,completed_at=now(),updated_at=now()
-       WHERE operation_id=$1 AND step_id=$3 AND state='running'
+       SET state=$4,error_code=$5,completed_at=now(),updated_at=now(),lease_owner=NULL,lease_expires_at=NULL
+       WHERE operation_id=$1 AND step_id=$3 AND state='running' AND ($6::text IS NULL OR lease_owner=$6)
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
-      [operationId, institutionId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120)],
+      [operationId, institutionId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120), workerId ?? null],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Step failure transition lost its running claim.");
   }
