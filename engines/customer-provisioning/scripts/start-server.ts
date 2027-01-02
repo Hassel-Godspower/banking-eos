@@ -11,6 +11,10 @@ const connectionString = process.env.DATABASE_URL;
 const adapterPath = process.env.BANKING_EOS_BE004_ADAPTER;
 if (!connectionString) throw new Error("DATABASE_URL is required.");
 if (!adapterPath) throw new Error("BANKING_EOS_BE004_ADAPTER must point to the customer's BE-004 adapter module.");
+const databaseRole = process.env.BANKING_EOS_DATABASE_ROLE;
+if (!databaseRole || !/^[a-z_][a-z0-9_]{0,62}$/.test(databaseRole)) {
+  throw new Error("BANKING_EOS_DATABASE_ROLE must name the pre-created least-privilege PostgreSQL runtime role.");
+}
 
 const parsed = new URL(connectionString);
 if (!["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error("DATABASE_URL must use PostgreSQL.");
@@ -64,7 +68,7 @@ try {
       };
     },
   };
-  const db = new PostgresProvisioningDatabase(pgPool);
+  const db = new PostgresProvisioningDatabase(pgPool, { databaseRole });
   const service = new InstitutionInstallerService(
     new PostgresInstitutionConfigurationRegistry(db),
     new PostgresProvisioningOperationStore(db),
