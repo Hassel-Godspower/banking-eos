@@ -135,6 +135,15 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
         send(res, 201, result); return;
       }
 
+      match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/configuration\/([^/]+)$/);
+      if (req.method === "GET" && match) {
+        const institutionId = decodeURIComponent(match[1]);
+        const revision = Number(match[2]);
+        if (!positiveInteger(revision)) throw new HttpFailure(400, "Invalid configuration revision.");
+        const result = await options.runInInstitutionScope(institutionId, () => options.service.getDraft(actor, institutionId, revision));
+        send(res, 200, result); return;
+      }
+
       match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/configuration\/([^/]+)\/approve$/);
       if (req.method === "POST" && match) {
         const institutionId = decodeURIComponent(match[1]);
