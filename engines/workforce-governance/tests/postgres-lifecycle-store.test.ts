@@ -3,8 +3,8 @@ import{PostgresTaskLifecycleStore,type WorkforcePgClient,type WorkforcePgTransac
 import type{SopTaskOccurrence}from"../src/sop-kpi.js";
 const row={institution_id:"bank-01",task_id:"task-01",sop_id:"sop-01",sop_revision:1,employee_id:"employee-01",department_unit_id:"branch-01",supervisor_id:"supervisor-01",scheduled_for:"2027-01-02T00:00:00Z",due_at:"2027-01-02T23:59:00Z",idempotency_key:"idem-01",state:"assigned",completed_step_ids:[],evidence_refs:[]};
 function host(){
- const query=vi.fn(async(sql:string)=>sql.includes("SELECT *")?{rows:[row],rowCount:1}:sql.startsWith("UPDATE")?{rows:[],rowCount:1}:{rows:[],rowCount:1});
- const client:WorkforcePgClient={query};
+ const query=vi.fn(async(sql:string,_params?:unknown[]):Promise<{rows:unknown[];rowCount:number}>=>sql.includes("SELECT *")?{rows:[row],rowCount:1}:sql.startsWith("UPDATE")?{rows:[],rowCount:1}:{rows:[],rowCount:1});
+ const client:WorkforcePgClient={query:query as unknown as WorkforcePgClient["query"]};
  const db:WorkforcePgTransactionHost={query,transaction:async work=>work(client)};
  return{db,query};
 }
