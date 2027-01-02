@@ -8,11 +8,14 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:integration": "vitest run tests/postgres.integration.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
     "typescript": "^5.7.3",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "pg": "^8.13.1",
+    "@types/pg": "^8.11.11"
   }
 }
