@@ -69,7 +69,7 @@ GRANT USAGE, SELECT ON SEQUENCE
   TO banking_eos_runtime;
 ```
 
-Do not grant DELETE, TRUNCATE, schema ownership, DDL or migration-ledger privileges to the runtime role. Grant access to BE-001 tables separately if other Banking EOS services need them. Use a separate auditor role for audit-event review.
+Do not grant DELETE, TRUNCATE, schema ownership, DDL or migration-ledger privileges to the runtime role. Migration 0003 enables and forces row-level security on the provisioning tables; API transactions set the institution scope from verified BE-004 context. The runtime role must not own these tables and must not have BYPASSRLS. Grant access to BE-001 tables separately if other Banking EOS services need them. Use a separate auditor role for audit-event review.
 
 ## 3. Supply the BE-004 adapter
 
@@ -97,7 +97,7 @@ export async function createInstallerAdapters({ pool }) {
 }
 ```
 
-The HTTP host requires a Bearer token and invokes the authenticator for each API request. The application service separately calls the authorization boundary for each action. The institution ID in the URL must match the authenticated institution context. The console does not persist the short-lived token in local or session storage.
+The HTTP host requires a Bearer token and invokes the authenticator for each API request. The application service separately calls the authorization boundary for each action. The institution ID in the URL must match the authenticated institution context. Each request runs in a transaction with a transaction-local institution scope; PostgreSQL row-level security policies and composite foreign keys enforce that scope for configuration, operations, steps and audit events. The scope is reset automatically when the connection returns to the pool. The console does not persist the short-lived token in local or session storage.
 
 The adapter is customer code and must be reviewed, tested and deployed by the institution. Do not expose the service until this adapter is connected and verified.
 
