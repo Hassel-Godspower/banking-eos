@@ -113,9 +113,9 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
        ), inserted_steps AS (
          INSERT INTO customer_provisioning.provisioning_steps
          (operation_id,step_id,idempotency_key,state)
-         SELECT io.operation_id, step.id, step.idempotency_key, 'pending'
+         SELECT io.operation_id, step.id, step."idempotencyKey", 'pending'
          FROM inserted_operation io
-         CROSS JOIN LATERAL jsonb_to_recordset($6::jsonb -> 'steps') AS step(id text, idempotency_key text)
+         CROSS JOIN LATERAL jsonb_to_recordset($6::jsonb -> 'steps') AS step(id text, "idempotencyKey" text)
          RETURNING step_id
        ), inserted_audit AS (
          INSERT INTO customer_provisioning.provisioning_audit_events
