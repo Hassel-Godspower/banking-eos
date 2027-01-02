@@ -22,7 +22,7 @@ const plan: ProvisioningPlan = {
 function fixture(approved: ReadonlySet<string> = new Set()) {
   const operations = { getPlan: vi.fn(async () => plan) } as unknown as ProvisioningOperationStore;
   const authorization = { assertAllowed: vi.fn(async () => {}) } as unknown as AuthorizationBoundary;
-  const approvals: ExternalStepApprovalResolver = { getApprovedStepIds: vi.fn(async () => approved) };
+  const approvals: ExternalStepApprovalResolver = { getApprovedStepIds: vi.fn(async () => approved), isStepApproved: vi.fn(async ({ stepId }) => approved.has(stepId)) };
   const orchestrator = { run: vi.fn(async (_plan, _actor, _options) => ({
     operationId: plan.operationId, state: "blocked" as const, completedStepIds: ["prepare-local-records"],
     skippedStepIds: [], blockedStepId: "configure-external-idp", errorCode: "EXTERNAL_APPROVAL_REQUIRED",
@@ -42,9 +42,10 @@ describe("customer provisioning execution boundary", () => {
       actorId: "bank-admin", institutionId: "bank-tenant", action: "institution.provisioning.execute", resourceId: "operation-123",
     });
     expect(f.approvals.getApprovedStepIds).toHaveBeenCalledWith({ institutionId: "bank-tenant", operationId: "operation-123" });
-    expect(f.orchestrator.run).toHaveBeenCalledWith(plan, actor, {
+    expect(f.orchestrator.run).toHaveBeenCalledWith(plan, actor, expect.objectContaining({
       approvedExternalStepIds: new Set(["configure-external-idp"]), workerId: "worker-1",
-    });
+      isExternalStepApproved: expect.any(Function),
+    }));
     expect(f.audit.record).toHaveBeenCalledOnce();
   });
 
