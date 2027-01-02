@@ -6,7 +6,7 @@ SET institution_id=o.institution_id
 FROM customer_provisioning.provisioning_operations o
 WHERE o.operation_id=s.operation_id AND s.institution_id IS NULL;
 ALTER TABLE customer_provisioning.provisioning_steps ALTER COLUMN institution_id SET NOT NULL;
-DO $ BEGIN
+DO $block$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='provisioning_steps_operation_institution_fk') THEN
     ALTER TABLE customer_provisioning.provisioning_steps
       ADD CONSTRAINT provisioning_steps_operation_institution_fk
@@ -19,7 +19,7 @@ DO $ BEGIN
       FOREIGN KEY (operation_id,institution_id)
       REFERENCES customer_provisioning.provisioning_operations(operation_id,institution_id);
   END IF;
-END $;
+END $block$;
 
 -- Force institution-scoped row access for the non-owner runtime database role.
 -- The application sets app.institution_id transaction-locally per authenticated request.
