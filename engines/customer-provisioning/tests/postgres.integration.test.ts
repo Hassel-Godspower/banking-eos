@@ -93,12 +93,13 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
     });
 
     const claims = await Promise.all([
-      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-" + randomUUID(), leaseSeconds: 30 })),
-      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-" + randomUUID(), leaseSeconds: 30 })),
+      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-a", leaseSeconds: 30 })),
+      db.runInInstitutionScope(institutionId, () => store.claimStep(institutionId, operationId, step, 1, { workerId: "worker-b", leaseSeconds: 30 })),
     ]);
     expect(claims.sort()).toEqual(["already-running", "claimed"]);
+    const claimOwner = claims[0] === "claimed" ? "worker-a" : "worker-b";
     await db.runInInstitutionScope(institutionId, async () => {
-      await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output");
+      await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output", claimOwner);
       expect(await store.getStepState(institutionId, operationId, step.id)).toBe("succeeded");
       const recoveryStep = { ...step, id: "recovery-step", idempotencyKey: "recovery-key-v1" };
       expect(await store.claimStep(institutionId, operationId, recoveryStep, 1, { workerId: "worker-a", leaseSeconds: 1 })).toBe("claimed");
