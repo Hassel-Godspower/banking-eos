@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/postgres.integration.test.ts",
     "test:integration": "vitest run tests/postgres.integration.test.ts"
   },
   "devDependencies": {
