@@ -1,0 +1,188 @@
+import { createHash } from "node:crypto";
+import type { AuditContext, InstitutionConfigurationRef, ProvisioningPlan, ProvisioningStep } from "./index.js";
+import type { ProvisioningOperationStore, StepClaim } from "./orchestrator.js";
+
+export interface ProvisioningQueryResult<Row = Record<string, unknown>> {
+  rows: Row[];
+  rowCount: number | null;
+}
+export interface ProvisioningPgQueryable {
+  query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<ProvisioningQueryResult<Row>>;
+}
+
+const digest = (value: unknown): string =>
+  createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
+
+type OperationRow = { plan_digest: string; institution_id: string };
+type StepRow = { state: "pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal" };
+
+export interface InstitutionConfigurationRegistry {
+  saveDraft(input: {
+    institutionId: string; revision: number; schemaVersion: string; content: unknown; createdBy: string;
+  }): Promise<InstitutionConfigurationRef>;
+  approve(input: { institutionId: string; revision: number; actorId: string; approvedAt: string }): Promise<InstitutionConfigurationRef>;
+  getApproved(institutionId: string, revision: number): Promise<{ ref: InstitutionConfigurationRef; content: unknown } | null>;
+}
+
+/** Immutable, digest-addressed institution configuration revisions. */
+export class PostgresInstitutionConfigurationRegistry implements InstitutionConfigurationRegistry {
+  constructor(private readonly db: ProvisioningPgQueryable) {}
+
+  async saveDraft(input: {
+    institutionId: string; revision: number; schemaVersion: string; content: unknown; createdBy: string;
+  }): Promise<InstitutionConfigurationRef> {
+    if (!input.institutionId.trim() || !input.createdBy.trim() || !Number.isInteger(input.revision) || input.revision < 1) {
+      throw new Error("A valid institution, creator and positive revision are required.");
+    }
+    const contentDigest = digest(input.content);
+    await this.db.query(
+      `INSERT INTO customer_provisioning.institution_config_revisions
+       (institution_id,revision,schema_version,content,content_digest,status,created_by)
+       VALUES ($1,$2,$3,$4::jsonb,$5,'draft',$6)`,
+      [input.institutionId, input.revision, input.schemaVersion, JSON.stringify(input.content), contentDigest, input.createdBy],
+    );
+    return {
+      institutionId: input.institutionId, revision: input.revision, contentDigest,
+      schemaVersion: input.schemaVersion, approvedBy: "", approvedAt: "",
+    };
+  }
+
+  async approve(input: { institutionId: string; revision: number; actorId: string; approvedAt: string }): Promise<InstitutionConfigurationRef> {
+    if (!input.actorId.trim() || !Number.isFinite(Date.parse(input.approvedAt))) throw new Error("A valid approver and timestamp are required.");
+    const result = await this.db.query<{ content_digest: string; schema_version: string }>(
+      `UPDATE customer_provisioning.institution_config_revisions
+       SET status='approved',approved_by=$3,approved_at=$4
+       WHERE institution_id=$1 AND revision=$2 AND status='draft'
+       RETURNING content_digest,schema_version`,
+      [input.institutionId, input.revision, input.actorId, input.approvedAt],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error("Only an existing draft configuration revision can be approved.");
+    return {
+      institutionId: input.institutionId, revision: input.revision, contentDigest: row.content_digest,
+      schemaVersion: row.schema_version, approvedBy: input.actorId, approvedAt: input.approvedAt,
+    };
+  }
+
+  async getApproved(institutionId: string, revision: number): Promise<{ ref: InstitutionConfigurationRef; content: unknown } | null> {
+    const result = await this.db.query<{
+      content: unknown; content_digest: string; schema_version: string; approved_by: string; approved_at: Date | string;
+    }>(
+      `SELECT content,content_digest,schema_version,approved_by,approved_at
+       FROM customer_provisioning.institution_config_revisions
+       WHERE institution_id=$1 AND revision=$2 AND status='approved'`,
+      [institutionId, revision],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      content: row.content,
+      ref: {
+        institutionId, revision, contentDigest: row.content_digest, schemaVersion: row.schema_version,
+        approvedBy: row.approved_by,
+        approvedAt: row.approved_at instanceof Date ? row.approved_at.toISOString() : new Date(row.approved_at).toISOString(),
+      },
+    };
+  }
+}
+
+/**
+ * Durable operation store. claimStep uses one conditional UPDATE as the concurrency
+ * boundary; callers must use an external idempotency key when a step talks to a provider.
+ */
+export class PostgresProvisioningOperationStore implements ProvisioningOperationStore {
+  constructor(private readonly db: ProvisioningPgQueryable) {}
+
+  async createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void> {
+    if (context.institutionId !== plan.institutionId) throw new Error("Institution scope mismatch.");
+    const planDigest = digest(plan);
+    const inserted = await this.db.query(
+      `INSERT INTO customer_provisioning.provisioning_operations
+       (operation_id,deployment_id,institution_id,config_revision,plan_digest,plan,state,created_by,correlation_id)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,'provisioning',$7,$8)
+       ON CONFLICT (operation_id) DO NOTHING`,
+      [plan.operationId, plan.deploymentId, plan.institutionId, plan.configRevision, planDigest, JSON.stringify(plan), context.actorId, context.correlationId],
+    );
+    const existing = await this.db.query<OperationRow>(
+      "SELECT plan_digest,institution_id FROM customer_provisioning.provisioning_operations WHERE operation_id=$1",
+      [plan.operationId],
+    );
+    const row = existing.rows[0];
+    if (!row || row.institution_id !== plan.institutionId || row.plan_digest !== planDigest) {
+      throw new Error("Operation ID is already bound to a different institution or plan.");
+    }
+    if ((inserted.rowCount ?? 0) > 0) {
+      for (const step of plan.steps) {
+        await this.db.query(
+          `INSERT INTO customer_provisioning.provisioning_steps
+           (operation_id,step_id,idempotency_key,state) VALUES ($1,$2,$3,'pending')`,
+          [plan.operationId, step.id, step.idempotencyKey],
+        );
+      }
+    }
+    await this.audit(plan.operationId, context, "operation.initialized", { planDigest });
+  }
+
+  async claimStep(operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim> {
+    const claimed = await this.db.query(
+      `UPDATE customer_provisioning.provisioning_steps
+       SET state='running',attempt_count=$3,started_at=now(),updated_at=now(),error_code=NULL
+       WHERE operation_id=$1 AND step_id=$2 AND state IN ('pending','failed-retryable')
+         AND attempt_count < $3`,
+      [operationId, step.id, attempt],
+    );
+    if ((claimed.rowCount ?? 0) > 0) return "claimed";
+    const current = await this.db.query<StepRow>(
+      "SELECT state FROM customer_provisioning.provisioning_steps WHERE operation_id=$1 AND step_id=$2",
+      [operationId, step.id],
+    );
+    if (current.rows[0]?.state === "succeeded") return "already-succeeded";
+    return "already-running";
+  }
+
+  async markStepSucceeded(operationId: string, stepId: string, outputDigest?: string): Promise<void> {
+    const result = await this.db.query(
+      `UPDATE customer_provisioning.provisioning_steps
+       SET state='succeeded',output_digest=$3,error_code=NULL,completed_at=now(),updated_at=now()
+       WHERE operation_id=$1 AND step_id=$2 AND state='running'`,
+      [operationId, stepId, outputDigest ?? null],
+    );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Step success transition lost its running claim.");
+  }
+
+  async markStepFailed(operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void> {
+    const result = await this.db.query(
+      `UPDATE customer_provisioning.provisioning_steps
+       SET state=$3,error_code=$4,completed_at=now(),updated_at=now()
+       WHERE operation_id=$1 AND step_id=$2 AND state='running'`,
+      [operationId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120)],
+    );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Step failure transition lost its running claim.");
+  }
+
+  async markOperationState(operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void> {
+    const result = await this.db.query(
+      "UPDATE customer_provisioning.provisioning_operations SET state=$2,updated_at=now() WHERE operation_id=$1",
+      [operationId, state],
+    );
+    if ((result.rowCount ?? 0) !== 1) throw new Error("Provisioning operation does not exist.");
+  }
+
+  async getStepState(operationId: string, stepId: string): Promise<StepRow["state"]> {
+    const result = await this.db.query<StepRow>(
+      "SELECT state FROM customer_provisioning.provisioning_steps WHERE operation_id=$1 AND step_id=$2",
+      [operationId, stepId],
+    );
+    if (!result.rows[0]) throw new Error("Provisioning step does not exist.");
+    return result.rows[0].state;
+  }
+
+  private async audit(operationId: string, context: AuditContext, eventType: string, details: Record<string, string>): Promise<void> {
+    await this.db.query(
+      `INSERT INTO customer_provisioning.provisioning_audit_events
+       (operation_id,institution_id,actor_id,correlation_id,event_type,details,occurred_at)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+      [operationId, context.institutionId, context.actorId, context.correlationId, eventType, JSON.stringify(details), context.occurredAt],
+    );
+  }
+}
