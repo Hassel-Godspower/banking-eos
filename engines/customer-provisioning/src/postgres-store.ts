@@ -230,18 +230,27 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
          AND (state IN ('pending','failed-retryable') OR (state='running' AND lease_expires_at <= now()))
          AND attempt_count = $4 - 1
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
-                     WHERE o.operation_id=$1 AND o.institution_id=$2)`,
-      [operationId, institutionId, step.id, attempt, lease.workerId, lease.leaseSeconds],
+                     WHERE o.operation_id=$1 AND o.institution_id=$2)
+         AND ($7::boolean = false OR EXISTS (
+           SELECT 1 FROM customer_provisioning.provisioning_step_approvals a
+           WHERE a.institution_id=$2 AND a.operation_id=$1 AND a.step_id=$3 AND a.status='approved'
+         ))`,
+      [operationId, institutionId, step.id, attempt, lease.workerId, lease.leaseSeconds, step.requiresExternalChangeApproval],
     );
     if ((claimed.rowCount ?? 0) > 0) return "claimed";
-    const current = await this.db.query<StepRow>(
-      `SELECT s.state FROM customer_provisioning.provisioning_steps s
+    const current = await this.db.query<StepRow & { approval_active: boolean }>(
+      `SELECT s.state, EXISTS (
+         SELECT 1 FROM customer_provisioning.provisioning_step_approvals a
+         WHERE a.institution_id=$2 AND a.operation_id=$1 AND a.step_id=$3 AND a.status='approved'
+       ) AS approval_active
+       FROM customer_provisioning.provisioning_steps s
        JOIN customer_provisioning.provisioning_operations o ON o.operation_id=s.operation_id
        WHERE s.operation_id=$1 AND o.institution_id=$2 AND s.step_id=$3`,
       [operationId, institutionId, step.id],
     );
     if (!current.rows[0]) throw new Error("Provisioning operation is outside the institution scope or does not exist.");
     if (current.rows[0].state === "succeeded") return "already-succeeded";
+    if (step.requiresExternalChangeApproval && current.rows[0].state !== "running" && !current.rows[0].approval_active) return "approval-required";
     return "already-running";
   }
 
