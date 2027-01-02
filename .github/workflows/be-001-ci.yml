@@ -5,7 +5,10 @@ on:
       - "engines/institutional-core/**"
       - "engines/customer-provisioning/**"
       - "experience-centre/**"
+      - "previews/**"
+      - "index.html"
       - "scripts/validate-experience-centre.mjs"
+      - "scripts/validate-homepage-previews.mjs"
       - "docs/EXPERIENCE-CENTRE.md"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
@@ -15,7 +18,10 @@ on:
       - "engines/institutional-core/**"
       - "engines/customer-provisioning/**"
       - "experience-centre/**"
+      - "previews/**"
+      - "index.html"
       - "scripts/validate-experience-centre.mjs"
+      - "scripts/validate-homepage-previews.mjs"
       - "docs/EXPERIENCE-CENTRE.md"
       - ".github/workflows/be-001-ci.yml"
       - "package.json"
@@ -63,6 +69,8 @@ jobs:
       - run: pnpm test:be-001
       - name: Validate Experience Centre
         run: pnpm test:experience-centre
+      - name: Validate homepage preview gallery
+        run: pnpm test:homepage-previews
       - name: PostgreSQL integration and integrity gates
         run: pnpm --dir engines/institutional-core test:integration
         env:
