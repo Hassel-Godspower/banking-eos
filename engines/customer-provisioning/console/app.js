@@ -148,6 +148,9 @@
   });
   $("institutionId").addEventListener("change", () => {
     state.revision = null; state.operationId = null; state.approved = false;
+    state.externalStepIds = []; state.approvalStatuses = new Map();
     $("approveDraft").disabled = $("preparePlan").disabled = $("refreshStatus").disabled = true;
+    renderExternalSteps();
+    $("approvalResult").textContent = "Connect to an institution and prepare a plan to review approvals.";
   });
 })();
