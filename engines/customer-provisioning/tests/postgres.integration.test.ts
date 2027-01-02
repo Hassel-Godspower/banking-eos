@@ -53,6 +53,7 @@ describe("PostgreSQL customer provisioning persistence", () => {
     const context: AuditContext = { actorId: "test-operator", institutionId, correlationId: randomUUID(), occurredAt: new Date().toISOString() };
     const store = new PostgresProvisioningOperationStore(db);
     await store.createOrGet(plan, context);
+    await expect(store.claimStep("another-institution", operationId, step, 1)).rejects.toThrow("outside the institution scope");
     const claims = await Promise.all([store.claimStep(institutionId, operationId, step, 1), store.claimStep(operationId, step, 1)]);
     expect(claims.sort()).toEqual(["already-running", "claimed"]);
     await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output");
