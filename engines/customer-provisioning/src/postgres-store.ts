@@ -134,55 +134,66 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     }
   }
 
-  async claimStep(operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim> {
+  async claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim> {
     const claimed = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
        SET state='running',attempt_count=$3,started_at=now(),updated_at=now(),error_code=NULL
-       WHERE operation_id=$1 AND step_id=$2 AND state IN ('pending','failed-retryable')
-         AND attempt_count = $3 - 1`,
-      [operationId, step.id, attempt],
+       WHERE operation_id=$1 AND step_id=$3 AND state IN ('pending','failed-retryable')
+         AND attempt_count = $4 - 1
+         AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
+                     WHERE o.operation_id=$1 AND o.institution_id=$2)`,
+      [operationId, institutionId, step.id, attempt],
     );
     if ((claimed.rowCount ?? 0) > 0) return "claimed";
     const current = await this.db.query<StepRow>(
-      "SELECT state FROM customer_provisioning.provisioning_steps WHERE operation_id=$1 AND step_id=$2",
-      [operationId, step.id],
+      `SELECT s.state FROM customer_provisioning.provisioning_steps s
+       JOIN customer_provisioning.provisioning_operations o ON o.operation_id=s.operation_id
+       WHERE s.operation_id=$1 AND o.institution_id=$2 AND s.step_id=$3`,
+      [operationId, institutionId, step.id],
     );
-    if (current.rows[0]?.state === "succeeded") return "already-succeeded";
+    if (!current.rows[0]) throw new Error("Provisioning operation is outside the institution scope or does not exist.");
+    if (current.rows[0].state === "succeeded") return "already-succeeded";
     return "already-running";
   }
 
-  async markStepSucceeded(operationId: string, stepId: string, outputDigest?: string): Promise<void> {
+  async markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
        SET state='succeeded',output_digest=$3,error_code=NULL,completed_at=now(),updated_at=now()
-       WHERE operation_id=$1 AND step_id=$2 AND state='running'`,
-      [operationId, stepId, outputDigest ?? null],
+       WHERE operation_id=$1 AND step_id=$3 AND state='running'
+         AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
+                     WHERE o.operation_id=$1 AND o.institution_id=$2)`,
+      [operationId, institutionId, stepId, outputDigest ?? null],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Step success transition lost its running claim.");
   }
 
-  async markStepFailed(operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void> {
+  async markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
        SET state=$3,error_code=$4,completed_at=now(),updated_at=now()
-       WHERE operation_id=$1 AND step_id=$2 AND state='running'`,
-      [operationId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120)],
+       WHERE operation_id=$1 AND step_id=$3 AND state='running'
+         AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
+                     WHERE o.operation_id=$1 AND o.institution_id=$2)`,
+      [operationId, institutionId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120)],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Step failure transition lost its running claim.");
   }
 
-  async markOperationState(operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void> {
+  async markOperationState(institutionId: string, operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void> {
     const result = await this.db.query(
-      "UPDATE customer_provisioning.provisioning_operations SET state=$2,updated_at=now() WHERE operation_id=$1",
-      [operationId, state],
+      "UPDATE customer_provisioning.provisioning_operations SET state=$3,updated_at=now() WHERE operation_id=$1 AND institution_id=$2",
+      [operationId, institutionId, state],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Provisioning operation does not exist.");
   }
 
-  async getStepState(operationId: string, stepId: string): Promise<StepRow["state"]> {
+  async getStepState(institutionId: string, operationId: string, stepId: string): Promise<StepRow["state"]> {
     const result = await this.db.query<StepRow>(
-      "SELECT state FROM customer_provisioning.provisioning_steps WHERE operation_id=$1 AND step_id=$2",
-      [operationId, stepId],
+      `SELECT s.state FROM customer_provisioning.provisioning_steps s
+       JOIN customer_provisioning.provisioning_operations o ON o.operation_id=s.operation_id
+       WHERE s.operation_id=$1 AND o.institution_id=$2 AND s.step_id=$3`,
+      [operationId, institutionId, stepId],
     );
     if (!result.rows[0]) throw new Error("Provisioning step does not exist.");
     return result.rows[0].state;
