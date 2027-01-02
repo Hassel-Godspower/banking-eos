@@ -144,15 +144,17 @@ Open the customer-hosted URL at `https://<customer-hostname>/installer` through 
 2. Enter legal/display identity, type, jurisdiction and localisation.
 3. Define organisation units and parent-child hierarchy, role profiles and approved modules.
 4. Save the configuration draft. The API validates the payload and stores an immutable revision in the customer database.
-5. Review the revision and approve it using an actor authorized by BE-004. The server re-reads the persisted draft, revalidates it and verifies its canonical content digest before approval.
-6. Prepare the provisioning plan from the approved revision.
-7. Inspect operation and step status in the console.
+5. If you return later or refresh the console, enter the same revision number and choose **Load saved draft**. The server authorizes the read through BE-004, revalidates the stored content and verifies its canonical content digest before returning it.
+6. Review the revision and approve it using an actor authorized by BE-004. The server re-reads the persisted draft, revalidates it and verifies its canonical content digest before approval.
+7. Prepare the provisioning plan from the approved revision. Copy the returned operation ID into your institution's change record.
+8. To resume status review after a browser refresh, paste the saved operation ID into the Operation ID field and choose **Refresh operation status**.
 
 Role profiles in this form are descriptive scope profiles, not permission grants. BE-004 remains authoritative for identity and authorization. Never enter passwords, database URLs, API keys, customer account records or other secrets in the configuration form.
 
 ## API surface
 
 - `POST /api/installer/v1/institutions/{institutionId}/configuration/drafts`
+- `GET /api/installer/v1/institutions/{institutionId}/configuration/{revision}` — read and restore a saved draft (BE-004 authorization required).
 - `POST /api/installer/v1/institutions/{institutionId}/configuration/{revision}/approve`
 - `POST /api/installer/v1/institutions/{institutionId}/provisioning/operations`
 - `GET /api/installer/v1/institutions/{institutionId}/provisioning/operations/{operationId}`
