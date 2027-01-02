@@ -35,6 +35,8 @@ beforeAll(async () => {
     "../migrations/0002_installer_audit.sql",
     "../migrations/0003_institution_scope_rls.sql",
     "../migrations/0004_provisioning_worker_leases.sql",
+    "../migrations/0005_local_institution_provisioning.sql",
+    "../migrations/0006_external_step_approvals.sql",
   ]) {
     const migration = readFileSync(new URL(migrationPath, import.meta.url), "utf8");
     await pool.query(migration);
@@ -53,6 +55,7 @@ afterAll(async () => {
     await pool.query("DELETE FROM customer_provisioning.installer_audit_events WHERE institution_id=$1", [item.institutionId]);
     if (item.operationId) {
       await pool.query("DELETE FROM customer_provisioning.provisioning_audit_events WHERE operation_id=$1", [item.operationId]);
+      await pool.query("DELETE FROM customer_provisioning.provisioning_step_approvals WHERE operation_id=$1", [item.operationId]);
       await pool.query("DELETE FROM customer_provisioning.provisioning_steps WHERE operation_id=$1", [item.operationId]);
       await pool.query("DELETE FROM customer_provisioning.provisioning_operations WHERE operation_id=$1", [item.operationId]);
     }
