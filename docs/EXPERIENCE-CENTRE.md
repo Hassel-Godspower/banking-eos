@@ -32,7 +32,8 @@ The initial browser prototype is located at `experience-centre/index.html`. It i
 - Institutional profile form.
 - Configurable department and role lists.
 - Module selection.
-- Generated institutional dashboard mock-up.
+- Generated institutional dashboard mock-up with explicitly synthetic management indicators.
+- Installer readiness walkthrough covering on-premises, private-cloud, hybrid and air-gapped profiles; platform and database selection; simulated approval gates.
 - Role switcher with distinct executive, control/compliance, manager and employee workspace views.
 - Click-through sample approval workflow with clearly simulated states.
 - Sample institution loader.
@@ -40,10 +41,14 @@ The initial browser prototype is located at `experience-centre/index.html`. It i
 - Automated CI validation of inline JavaScript syntax, required interactions and the no-network browser-only boundary.
 - No server persistence and no external calls.
 
-### Stage 2 — guided product walkthrough
+### Stage 2 — guided product walkthrough (partially implemented)
 
-Add step-by-step interactive tours with synthetic data for:
-- Installer environment checks and deployment profile selection.
+Implemented in the browser prototype:
+- Installer readiness walkthrough with deployment profile, operating environment and database strategy selection; output is simulated only.
+- Synthetic management dashboard indicators inside the generated institutional preview.
+
+Remaining guided tours:
+
 - Institutional configuration and legal identity.
 - Organisation chart, roles and reporting relationships.
 - Workflow and approval designer.
@@ -94,7 +99,8 @@ Do not log raw institution forms or confidential content into analytics.
 - No external requests from the Stage 1 preview.
 - Clear simulation disclaimer and safe-data warning.
 - No live provisioning, access grants or banking integrations.
-- Role switching and sample workflow actions remain local demonstrations.
+- Role switching, sample workflow actions and installer readiness walkthrough remain local demonstrations.
+- Management indicators are synthetic, illustrative values and are not derived from customer systems.
 - Automated Experience Centre validation passes in CI.
 - CTA links resolve to approved sales / purchase / release endpoints.
 - Privacy notice and consent are present before any future personal-data collection.
