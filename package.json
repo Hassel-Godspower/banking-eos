@@ -11,6 +11,7 @@
     "test:provisioning:integration": "pnpm --dir engines/customer-provisioning test:integration",
     "test:experience-centre": "node scripts/validate-experience-centre.mjs",
     "install:customer": "pnpm --dir engines/customer-provisioning install:customer",
-    "start:customer": "pnpm --dir engines/customer-provisioning start:customer"
+    "start:customer": "pnpm --dir engines/customer-provisioning start:customer",
+    "test:homepage-previews": "node scripts/validate-homepage-previews.mjs"
   }
 }
