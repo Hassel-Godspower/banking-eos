@@ -1,4 +1,4 @@
-name: BE-001 Institutional Core CI
+name: BE-001 Institutional Core CI # Includes customer-owned installer recovery checks
 on:
   push:
     paths:
