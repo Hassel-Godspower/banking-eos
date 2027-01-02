@@ -159,7 +159,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
   async markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
-       SET state='succeeded',output_digest=$3,error_code=NULL,completed_at=now(),updated_at=now()
+       SET state='succeeded',output_digest=$4,error_code=NULL,completed_at=now(),updated_at=now()
        WHERE operation_id=$1 AND step_id=$3 AND state='running'
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
@@ -171,7 +171,7 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
   async markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
-       SET state=$3,error_code=$4,completed_at=now(),updated_at=now()
+       SET state=$4,error_code=$5,completed_at=now(),updated_at=now()
        WHERE operation_id=$1 AND step_id=$3 AND state='running'
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
