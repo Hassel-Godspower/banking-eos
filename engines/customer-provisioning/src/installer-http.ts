@@ -182,7 +182,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
         }
         if (req.method === "POST") {
           const body = await jsonBody(req, limit);
-          if (!Array.isArray(body.stepIds) || body.stepIds.some(id => typeof id !== "string")) throw new HttpFailure(400, "stepIds must be an array of external step IDs.");
+          if (!Array.isArray(body.stepIds) || body.stepIds.length < 1 || body.stepIds.length > 100 || body.stepIds.some(id => typeof id !== "string") || new Set(body.stepIds).size !== body.stepIds.length) throw new HttpFailure(400, "stepIds must be a unique list of one to 100 external step IDs.");
           const records = await options.runInInstitutionScope(institutionId, () =>
             revokeApproval
               ? options.externalApprovals.revoke(actor, institutionId, operationId, body.stepIds as string[])
@@ -203,7 +203,7 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       if (error instanceof HttpFailure) { send(res, error.status, { error: error.message }); return; }
       const message = error instanceof Error ? error.message : "";
       if (/denied|forbidden|not authorized|authorization|access.?denied/i.test(message) || (error instanceof Error && /authorization|forbidden/i.test(error.name))) { send(res, 403, { error: "The requested action is not authorized." }); return; }
-      if (/scope|approved configuration|draft configuration|revision|setup rejected|invalid|does not match/i.test(message)) {
+      if (/scope|approved configuration|draft configuration|revision|setup rejected|invalid|does not match|outside the external-change plan|unique list|operation was not found/i.test(message)) {
         send(res, 409, { error: "The configuration request could not be completed.", detail: message.slice(0, 240) }); return;
       }
       send(res, 500, { error: "Installer request failed. Check the customer-managed server audit logs." });
