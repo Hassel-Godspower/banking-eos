@@ -13,7 +13,7 @@ describe("customer installer console assets", () => {
     expect(html).toContain('content="default-src');
     expect(html).toContain('id="accessToken" type="password"');
     expect(js).toContain("loadDraft");
-    expect(js).toContain("saved draft restored");
+    expect(js).toContain("Saved draft restored");
     expect(js).toContain("operationId");
     expect(js).toContain("/api/installer/v1/institutions/");
     expect(js).toContain("credentials: \"omit\"");
