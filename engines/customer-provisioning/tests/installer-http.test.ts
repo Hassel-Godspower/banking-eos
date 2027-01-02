@@ -18,6 +18,7 @@ async function start(authenticated: boolean) {
   const server = createInstallerServer({
     service,
     authenticator: { authenticate: vi.fn(async () => authenticated ? actor : null) },
+    runInInstitutionScope: async (_institutionId, work) => work(),
   });
   servers.push(server);
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
