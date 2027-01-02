@@ -17,17 +17,17 @@ class MemoryStore implements ProvisioningOperationStore {
   states = new Map<string, "pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">();
   operationState = "";
   async createOrGet() {}
-  async claimStep(_op: string, s: ProvisioningStep): Promise<"claimed" | "already-succeeded" | "already-running"> {
+  async claimStep(_institution: string, _op: string, s: ProvisioningStep): Promise<"claimed" | "already-succeeded" | "already-running"> {
     const state = this.states.get(s.id) ?? "pending";
     if (state === "succeeded") return "already-succeeded";
     if (state === "running") return "already-running";
     this.states.set(s.id, "running");
     return "claimed";
   }
-  async markStepSucceeded(_op: string, id: string) { this.states.set(id, "succeeded"); }
-  async markStepFailed(_op: string, id: string, _code: string, retryable: boolean) { this.states.set(id, retryable ? "failed-retryable" : "failed-terminal"); }
-  async markOperationState(_op: string, state: string) { this.operationState = state; }
-  async getStepState(_op: string, id: string) { return this.states.get(id) ?? "pending"; }
+  async markStepSucceeded(_institution: string, _op: string, id: string) { this.states.set(id, "succeeded"); }
+  async markStepFailed(_institution: string, _op: string, id: string, _code: string, retryable: boolean) { this.states.set(id, retryable ? "failed-retryable" : "failed-terminal"); }
+  async markOperationState(_institution: string, _op: string, state: string) { this.operationState = state; }
+  async getStepState(_institution: string, _op: string, id: string) { return this.states.get(id) ?? "pending"; }
 }
 
 describe("provisioning orchestrator", () => {
