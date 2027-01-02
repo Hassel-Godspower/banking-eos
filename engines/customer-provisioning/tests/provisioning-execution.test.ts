@@ -52,7 +52,7 @@ describe("customer provisioning execution boundary", () => {
   it("fails closed when the approval store is not configured", async () => {
     const f = fixture(await new DenyExternalStepApprovals().getApprovedStepIds({ institutionId: "bank-tenant", operationId: "operation-123" }));
     await f.service.execute(actor, "bank-tenant", "operation-123");
-    expect(f.orchestrator.run).toHaveBeenCalledWith(plan, actor, { approvedExternalStepIds: new Set() });
+    expect(f.orchestrator.run).toHaveBeenCalledWith(plan, actor, expect.objectContaining({ approvedExternalStepIds: new Set(), isExternalStepApproved: expect.any(Function) }));
   });
 
   it("rejects approvals for steps that are not external changes in the plan", async () => {
