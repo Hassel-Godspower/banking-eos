@@ -142,6 +142,8 @@ export function validateSopDefinition(sop: SopDefinition): string[] {
   if (!["daily", "weekly", "monthly", "ad-hoc"].includes(sop.cadence)) errors.push("Unsupported SOP cadence.");
   try { new Intl.DateTimeFormat("en", { timeZone: sop.timeZone }).format(new Date()); } catch { errors.push("SOP timeZone must be a valid IANA time zone."); }
   if (sop.dueTimeLocal !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(sop.dueTimeLocal)) errors.push("dueTimeLocal must use HH:mm.");
+  if (sop.scheduleRule?.weekdays && (sop.cadence !== "weekly" || !sop.scheduleRule.weekdays.length || new Set(sop.scheduleRule.weekdays).size !== sop.scheduleRule.weekdays.length || sop.scheduleRule.weekdays.some(day => !Number.isInteger(day) || day < 1 || day > 7))) errors.push("Weekly scheduleRule weekdays must be unique ISO weekdays from 1 to 7.");
+  if (sop.scheduleRule?.dayOfMonth !== undefined && (sop.cadence !== "monthly" || !Number.isInteger(sop.scheduleRule.dayOfMonth) || sop.scheduleRule.dayOfMonth < 1 || sop.scheduleRule.dayOfMonth > 31)) errors.push("Monthly scheduleRule dayOfMonth must be between 1 and 31.");
   if (!sop.steps.length || sop.steps.length > 100) errors.push("SOP must contain between 1 and 100 steps.");
   const stepIds = sop.steps.map(s => s.id);
   if (!unique(stepIds) || sop.steps.some(s => !id(s.id) || !s.title.trim() || !s.instruction.trim())) errors.push("SOP steps need unique IDs, titles and instructions.");

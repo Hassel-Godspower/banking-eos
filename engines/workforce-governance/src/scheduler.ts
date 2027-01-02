@@ -124,7 +124,7 @@ export class DailySopScheduler {
   async run(input: { institutionId: string; windowStart: string; windowEnd: string }): Promise<SchedulerRunResult> {
     if (!input.institutionId.trim() || !Number.isFinite(Date.parse(input.windowStart)) || !Number.isFinite(Date.parse(input.windowEnd))) throw new Error("Institution and valid schedule window timestamps are required.");
     if (Date.parse(input.windowEnd) < Date.parse(input.windowStart)) throw new Error("Schedule window end must not precede its start.");
-    const sops = await this.source.listPublishedSops(input);
+    const sops = await this.source.listPublishedSops({ institutionId:input.institutionId, from:input.windowStart, through:input.windowEnd });
     const result: SchedulerRunResult = { institutionId:input.institutionId, datesEvaluated:0, eligibleAssignments:0, created:0, alreadyExisted:0, skippedByCadence:0 };
     for (const sop of sops) {
       if (sop.institutionId !== input.institutionId) throw new Error("Schedule source returned an SOP outside the requested institution.");
