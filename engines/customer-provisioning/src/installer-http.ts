@@ -1,4 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import type { AddressInfo } from "node:net";
 import type { InstitutionInstallerService, InstallerActorContext } from "./installer-service.js";
 
@@ -17,6 +20,7 @@ export interface InstallerHttpOptions {
 export interface RunningInstallerServer { server: Server; address: AddressInfo; close(): Promise<void>; }
 
 const MAX_BODY = 1024 * 1024;
+const consoleRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../console");
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -29,6 +33,30 @@ const JSON_HEADERS = {
 class HttpFailure extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
+
+async function serveConsole(path: string, res: ServerResponse): Promise<void> {
+  const assets: Record<string, { file: string; type: string }> = {
+    "/installer": { file: "index.html", type: "text/html; charset=utf-8" },
+    "/installer/": { file: "index.html", type: "text/html; charset=utf-8" },
+    "/installer/index.html": { file: "index.html", type: "text/html; charset=utf-8" },
+    "/installer/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
+    "/installer/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" },
+  };
+  const asset = assets[path];
+  if (!asset) { send(res, 404, { error: "Not found." }); return; }
+  try {
+    const bytes = await readFile(resolve(consoleRoot, asset.file));
+    res.writeHead(200, {
+      "content-type": asset.type, "cache-control": "no-store", "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY", "referrer-policy": "no-referrer",
+      "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    });
+    res.end(bytes);
+  } catch {
+    send(res, 500, { error: "Installer console assets are unavailable in this deployment." });
+  }
+}
+
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, JSON_HEADERS);
   res.end(JSON.stringify(body));
@@ -66,6 +94,10 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       send(res, 200, { status: "ok", service: "banking-eos-installer" });
       return;
     }
+    if (req.method === "GET" && req.url?.startsWith("/installer")) {
+      await serveConsole(new URL(req.url, "http://installer.local").pathname, res);
+      return;
+    }
     if (!req.url?.startsWith("/api/installer/v1/")) { send(res, 404, { error: "Not found." }); return; }
     if (req.method !== "GET" && req.method !== "POST") { send(res, 405, { error: "Method not allowed." }); return; }
     if (req.method === "POST" && !String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
@@ -73,6 +105,10 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
     }
 
     try {
+      const authorizationHeader = req.headers.authorization;
+      if (typeof authorizationHeader !== "string" || !authorizationHeader.startsWith("Bearer ") || authorizationHeader.length > 8192) {
+        throw new HttpFailure(401, "A BE-004 bearer token is required.");
+      }
       const actor = await options.authenticator.authenticate(req);
       if (!actor) throw new HttpFailure(401, "Authentication required.");
       const now = Date.now();
