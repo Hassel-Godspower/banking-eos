@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { revision: null, operationId: null, approved: false };
+  const state = { revision: null, operationId: null, approved: false, externalStepIds: [], approvalStatuses: new Map() };
   const result = $("result");
   const setResult = (message, kind = "") => { result.textContent = message; result.className = "result " + kind; };
   const token = () => $("accessToken").value.trim();
@@ -35,6 +35,26 @@
   };
   const requireConnection = () => {
     if (!institutionId() || !token()) throw new Error("Enter your institution ID and BE-004 access token first.");
+  };
+  const approvalPath = () => "/api/installer/v1/institutions/" + encodeURIComponent(institutionId()) + "/provisioning/operations/" + encodeURIComponent(state.operationId) + "/approvals";
+  const selectedExternalStepIds = () => [...$("externalStepList").querySelectorAll("input[type=checkbox]:checked")].map(input => input.value);
+  const renderExternalSteps = () => {
+    const root = $("externalStepList"); root.replaceChildren();
+    $("externalApprovals").hidden = state.externalStepIds.length === 0;
+    state.externalStepIds.forEach(stepId => {
+      const label = document.createElement("label"); label.className = "approval-row";
+      const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.value = stepId;
+      const title = document.createElement("span"); title.textContent = stepId;
+      const status = document.createElement("small"); status.textContent = state.approvalStatuses.get(stepId) || "Not approved";
+      label.append(checkbox, title, status); root.append(label);
+    });
+  };
+  const refreshApprovalState = async () => {
+    requireConnection(); state.operationId = $("operationId").value.trim();
+    if (!state.operationId) throw new Error("Enter the operation ID first.");
+    const result = await request(approvalPath());
+    state.approvalStatuses = new Map(result.approvals.map(item => [item.stepId, item.status === "approved" ? "Approved by " + item.approvedBy : "Revoked by " + item.revokedBy]));
+    renderExternalSteps();
   };
   $("saveDraft").addEventListener("click", async () => {
     try {
@@ -92,6 +112,9 @@
         revision: state.revision, operationId: state.operationId, plannedAt: new Date().toISOString()
       });
       $("refreshStatus").disabled = false;
+      state.externalStepIds = plan.steps.filter(step => step.requiresExternalChangeApproval).map(step => step.id);
+      state.approvalStatuses = new Map(); renderExternalSteps();
+      if (state.externalStepIds.length) { try { await refreshApprovalState(); } catch (error) { $("approvalResult").textContent = error.message; } }
       setResult("Provisioning plan prepared and stored. No provider actions have been executed.\nOperation: " + plan.operationId + "\nSteps: " + plan.steps.map(x => x.id).join(", ") + "\nExternal approval required: " + plan.requiresApproval, "success");
     } catch (error) { setResult(error.message, "error"); }
   });
@@ -103,6 +126,22 @@
       const status = await request("/api/installer/v1/institutions/" + encodeURIComponent(institutionId()) + "/provisioning/operations/" + encodeURIComponent(state.operationId));
       setResult("Operation: " + status.operationId + "\nState: " + status.state + "\n" + status.steps.map(x => x.stepId + " — " + x.state + " (attempt " + x.attemptCount + ")").join("\n"), "success");
     } catch (error) { setResult(error.message, "error"); }
+  });
+  $("approveExternalSteps").addEventListener("click", async () => {
+    try { const stepIds = selectedExternalStepIds(); if (!stepIds.length) throw new Error("Select at least one external step.");
+      const result = await request(approvalPath(), "POST", { stepIds });
+      $("approvalResult").textContent = "Approval recorded for: " + result.approvals.map(x => x.stepId).join(", "); await refreshApprovalState();
+    } catch (error) { $("approvalResult").textContent = error.message; }
+  });
+  $("revokeExternalSteps").addEventListener("click", async () => {
+    try { const stepIds = selectedExternalStepIds(); if (!stepIds.length) throw new Error("Select at least one external step.");
+      const result = await request(approvalPath() + "/revoke", "POST", { stepIds });
+      $("approvalResult").textContent = "Revocation recorded for: " + result.approvals.map(x => x.stepId).join(", "); await refreshApprovalState();
+    } catch (error) { $("approvalResult").textContent = error.message; }
+  });
+  $("refreshApprovals").addEventListener("click", async () => {
+    try { await refreshApprovalState(); $("approvalResult").textContent = "Approval state refreshed from the customer database."; }
+    catch (error) { $("approvalResult").textContent = error.message; }
   });
   $("operationId").addEventListener("input", () => {
     $("refreshStatus").disabled = !$("operationId").value.trim();
