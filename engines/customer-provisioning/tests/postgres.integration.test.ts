@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { PostgresProvisioningDatabase, type ProvisioningPgPool } from "../src/postgres-database.js";
 import { PostgresInstitutionConfigurationRegistry, PostgresProvisioningOperationStore, computeContentDigest } from "../src/postgres-store.js";
 import { PostgresProvisioningAuditSink } from "../src/postgres-audit.js";
+import { PostgresExternalStepApprovalStore, DurableExternalStepApprovalService } from "../src/external-approvals.js";
 import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "../src/index.js";
 
 const connectionString = process.env.BE001_TEST_DATABASE_URL;
@@ -174,4 +175,31 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       actorId: "tenant-a-admin", institutionId: institutionB, correlationId: randomUUID(), occurredAt: new Date().toISOString(),
     }, {}))).rejects.toThrow(/row-level security policy/);
   });
+  it("persists, scopes and revokes external-step approvals in PostgreSQL", async () => {
+    const institutionId = "approval-" + randomUUID();
+    const operationId = "operation-" + randomUUID();
+    cleanup.push({ institutionId, operationId });
+    const registry = new PostgresInstitutionConfigurationRegistry(db);
+    const operations = new PostgresProvisioningOperationStore(db);
+    const audit = new PostgresProvisioningAuditSink(db);
+    const context: AuditContext = { actorId: "approval-admin", institutionId, correlationId: randomUUID(), occurredAt: new Date().toISOString() };
+    const externalStep: ProvisioningStep = { ...step, id: "register-customer-idp", idempotencyKey: "idp:" + randomUUID(), requiresExternalChangeApproval: true };
+    const plan: ProvisioningPlan = { operationId, deploymentId: "deployment-" + randomUUID(), institutionId, configRevision: 1, steps: [step, externalStep], plannedAt: new Date().toISOString(), requiresApproval: true };
+    await db.runInInstitutionScope(institutionId, async () => {
+      await registry.saveDraft({ institutionId, revision: 1, schemaVersion: "1.0", content: { legalName: "Approval Test Bank" }, createdBy: context.actorId });
+      await registry.approve({ institutionId, revision: 1, actorId: context.actorId, approvedAt: context.occurredAt });
+      await operations.createOrGet(plan, context);
+      const authorization = { assertAllowed: async () => {} };
+      const store = new PostgresExternalStepApprovalStore(db);
+      const approvals = new DurableExternalStepApprovalService(db, operations, authorization, audit, store);
+      const created = await approvals.approve(context, institutionId, operationId, [externalStep.id]);
+      expect(created[0]?.status).toBe("approved");
+      expect(await store.getApprovedStepIds({ institutionId, operationId })).toEqual(new Set([externalStep.id]));
+      const revoked = await approvals.revoke(context, institutionId, operationId, [externalStep.id]);
+      expect(revoked[0]?.status).toBe("revoked");
+      expect(await store.getApprovedStepIds({ institutionId, operationId })).toEqual(new Set());
+      expect((await approvals.list(context, institutionId, operationId))[0]?.status).toBe("revoked");
+    });
+  });
+
 });
