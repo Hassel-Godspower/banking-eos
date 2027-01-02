@@ -7,7 +7,8 @@ import {
   PostgresProvisioningDatabase, PostgresProvisioningOperationStore, PostgresProvisioningAuditSink,
   PostgresInstitutionConfigurationRegistry, LocalInstitutionProvisioningHandlers,
   ProvisioningOrchestrator, ProvisioningExecutionService, RegisteredProvisioningStepExecutor,
-  type AuthorizationBoundary, type AuditContext, type ExternalStepApprovalResolver,
+  type AuthorizationBoundary, type AuditContext,
+  PostgresExternalStepApprovalStore,
   type ProvisioningStepHandler, type ProvisioningPgPool,
 } from "../src/index.js";
 
@@ -55,13 +56,12 @@ try {
   }
   const adapters = await adapterModule.createProvisioningWorkerAdapters({ pool }) as {
     authorization: AuthorizationBoundary;
-    approvals: ExternalStepApprovalResolver;
     handlers?: ProvisioningStepHandler[];
     createWorkerContext(input: { institutionId: string; operationId: string }): Promise<AuditContext>;
   };
-  if (!adapters?.authorization?.assertAllowed || !adapters?.approvals?.getApprovedStepIds ||
+  if (!adapters?.authorization?.assertAllowed ||
       !Array.isArray(adapters.handlers ?? []) || typeof adapters.createWorkerContext !== "function") {
-    throw new Error("Worker adapter must provide BE-004 authorization, durable approvals, registered handlers and trusted worker context.");
+    throw new Error("Worker adapter must provide BE-004 authorization, registered handlers and trusted worker context.");
   }
   const pgPool: ProvisioningPgPool = {
     async query<Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) {
@@ -85,7 +85,8 @@ try {
   const localHandlers = new LocalInstitutionProvisioningHandlers(db, new PostgresInstitutionConfigurationRegistry(db)).handlers();
   const executor = new RegisteredProvisioningStepExecutor([...localHandlers, ...(adapters.handlers ?? [])]);
   const orchestrator = new ProvisioningOrchestrator(operations, executor);
-  const service = new ProvisioningExecutionService(operations, adapters.authorization, adapters.approvals, orchestrator, audit);
+  const approvals = new PostgresExternalStepApprovalStore(db);
+  const service = new ProvisioningExecutionService(operations, adapters.authorization, approvals, orchestrator, audit);
   const workerContext = await adapters.createWorkerContext({ institutionId, operationId });
   if (workerContext.institutionId !== institutionId || !workerContext.actorId.trim() ||
       !workerContext.correlationId.trim() || !Number.isFinite(Date.parse(workerContext.occurredAt))) {
