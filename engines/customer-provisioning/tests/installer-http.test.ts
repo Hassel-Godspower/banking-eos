@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Server } from "node:http";
 import { createInstallerServer } from "../src/installer-http.js";
-import type { InstitutionInstallerService, InstallerActorContext } from "../src/installer-service.js";
+import type { InstitutionInstallerService, InstallerActorContext, SaveInstitutionDraftInput } from "../src/installer-service.js";
 
 const actor: InstallerActorContext = {
   actorId: "trusted-operator", institutionId: "bank-tenant-a",
@@ -10,7 +10,7 @@ const actor: InstallerActorContext = {
 const servers: Server[] = [];
 async function start(authenticated: boolean) {
   const service = {
-    saveDraft: vi.fn(async (_actor, input) => ({
+    saveDraft: vi.fn(async (_actor: InstallerActorContext, input: SaveInstitutionDraftInput) => ({
       institutionId: input.institutionId, revision: input.revision,
       contentDigest: "a".repeat(64), schemaVersion: "1.0",
     })),
