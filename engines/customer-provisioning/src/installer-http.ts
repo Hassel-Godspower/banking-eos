@@ -1,0 +1,156 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { InstitutionInstallerService, InstallerActorContext } from "./installer-service.js";
+
+export interface InstallerRequestAuthenticator {
+  /** Must verify the BE-004 session/token cryptographically and return trusted server-derived claims. */
+  authenticate(request: IncomingMessage): Promise<InstallerActorContext | null>;
+}
+export interface InstallerHttpOptions {
+  service: InstitutionInstallerService;
+  authenticator: InstallerRequestAuthenticator;
+  host?: string;
+  port?: number;
+  maxBodyBytes?: number;
+  requestsPerMinute?: number;
+}
+export interface RunningInstallerServer { server: Server; address: AddressInfo; close(): Promise<void>; }
+
+const MAX_BODY = 1024 * 1024;
+const JSON_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+};
+
+class HttpFailure extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, JSON_HEADERS);
+  res.end(JSON.stringify(body));
+}
+function jsonBody(req: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) { reject(new HttpFailure(413, "Request body too large.")); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a JSON object.");
+        resolve(value as Record<string, unknown>);
+      } catch { reject(new HttpFailure(400, "A valid JSON object is required.")); }
+    });
+    req.on("error", reject);
+  });
+}
+const positiveInteger = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
+
+export function createInstallerServer(options: InstallerHttpOptions): Server {
+  const limit = options.maxBodyBytes ?? MAX_BODY;
+  const rate = options.requestsPerMinute ?? 60;
+  if (!Number.isInteger(limit) || limit < 1024 || limit > 5 * 1024 * 1024) throw new Error("maxBodyBytes must be between 1KB and 5MB.");
+  if (!Number.isInteger(rate) || rate < 1 || rate > 600) throw new Error("requestsPerMinute must be between 1 and 600.");
+  const requests = new Map<string, { count: number; resetAt: number }>();
+
+  return createServer(async (req, res) => {
+    if (req.method === "GET" && req.url === "/healthz") {
+      send(res, 200, { status: "ok", service: "banking-eos-installer" });
+      return;
+    }
+    if (!req.url?.startsWith("/api/installer/v1/")) { send(res, 404, { error: "Not found." }); return; }
+    if (req.method !== "GET" && req.method !== "POST") { send(res, 405, { error: "Method not allowed." }); return; }
+    if (req.method === "POST" && !String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      send(res, 415, { error: "Content-Type must be application/json." }); return;
+    }
+
+    try {
+      const actor = await options.authenticator.authenticate(req);
+      if (!actor) throw new HttpFailure(401, "Authentication required.");
+      const now = Date.now();
+      const key = actor.actorId + ":" + actor.institutionId;
+      const bucket = requests.get(key);
+      if (!bucket || bucket.resetAt <= now) requests.set(key, { count: 1, resetAt: now + 60_000 });
+      else if (++bucket.count > rate) throw new HttpFailure(429, "Rate limit exceeded.");
+      if (!actor.actorId?.trim() || !actor.institutionId?.trim() || !actor.correlationId?.trim() || !Number.isFinite(Date.parse(actor.occurredAt))) {
+        throw new HttpFailure(401, "Authenticated context is incomplete.");
+      }
+
+      const path = new URL(req.url, "http://installer.local").pathname;
+      let match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/configuration\/drafts$/);
+      if (req.method === "POST" && match) {
+        const institutionId = decodeURIComponent(match[1]);
+        const body = await jsonBody(req, limit);
+        if (!positiveInteger(body.revision) || !("setup" in body)) throw new HttpFailure(400, "revision and setup are required.");
+        const result = await options.service.saveDraft(actor, { institutionId, revision: body.revision, setup: body.setup });
+        send(res, 201, result); return;
+      }
+
+      match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/configuration\/([^/]+)\/approve$/);
+      if (req.method === "POST" && match) {
+        const institutionId = decodeURIComponent(match[1]);
+        const revision = Number(match[2]);
+        if (!positiveInteger(revision)) throw new HttpFailure(400, "Invalid configuration revision.");
+        const result = await options.service.approveDraft(actor, institutionId, revision);
+        send(res, 200, result); return;
+      }
+
+      match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/provisioning\/operations$/);
+      if (req.method === "POST" && match) {
+        const institutionId = decodeURIComponent(match[1]);
+        const body = await jsonBody(req, limit);
+        if (!positiveInteger(body.revision) || typeof body.operationId !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(body.operationId) || typeof body.plannedAt !== "string") {
+          throw new HttpFailure(400, "A positive revision, safe operationId and plannedAt timestamp are required.");
+        }
+        const result = await options.service.prepareProvisioning(actor, {
+          institutionId, revision: body.revision, operationId: body.operationId, plannedAt: body.plannedAt,
+        });
+        send(res, 201, result); return;
+      }
+
+      match = path.match(/^\/api\/installer\/v1\/institutions\/([^/]+)\/provisioning\/operations\/([^/]+)$/);
+      if (req.method === "GET" && match) {
+        const institutionId = decodeURIComponent(match[1]);
+        const operationId = decodeURIComponent(match[2]);
+        const result = await options.service.getProvisioningStatus(actor, institutionId, operationId);
+        send(res, 200, result); return;
+      }
+      send(res, 404, { error: "Not found." });
+    } catch (error) {
+      if (error instanceof HttpFailure) { send(res, error.status, { error: error.message }); return; }
+      const message = error instanceof Error ? error.message : "";
+      if (/denied|forbidden|not authorized|authorization/i.test(message)) { send(res, 403, { error: "The requested action is not authorized." }); return; }
+      if (/scope|approved configuration|draft configuration|revision|setup rejected|invalid|does not match/i.test(message)) {
+        send(res, 409, { error: "The configuration request could not be completed.", detail: message.slice(0, 240) }); return;
+      }
+      send(res, 500, { error: "Installer request failed. Check the customer-managed server audit logs." });
+    }
+  });
+}
+
+/** Loopback is the safe default; expose through a customer-managed TLS reverse proxy only. */
+export async function listenInstallerServer(options: InstallerHttpOptions): Promise<RunningInstallerServer> {
+  const host = options.host ?? "127.0.0.1";
+  if (!["127.0.0.1", "::1", "localhost"].includes(host) && process.env.BANKING_EOS_ALLOW_PRIVATE_BIND !== "true") {
+    throw new Error("Non-loopback binding requires BANKING_EOS_ALLOW_PRIVATE_BIND=true and a customer-managed TLS/authentication gateway.");
+  }
+  const server = createInstallerServer(options);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(options.port ?? 8787, host, () => { server.removeListener("error", reject); resolve(); });
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Installer server did not bind to a TCP address.");
+  return {
+    server, address,
+    close: () => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())),
+  };
+}
