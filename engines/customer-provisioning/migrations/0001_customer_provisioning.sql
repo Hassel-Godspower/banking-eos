@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS customer_provisioning.institution_config_revisions (
   approved_by text,
   approved_at timestamptz,
   PRIMARY KEY (institution_id, revision),
-  CHECK ((status = 'approved') = (approved_by IS NOT NULL AND approved_at IS NOT NULL))
+  CHECK (status <> 'approved' OR (approved_by IS NOT NULL AND approved_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS institution_config_revisions_status_idx
   ON customer_provisioning.institution_config_revisions (institution_id, status, revision DESC);
