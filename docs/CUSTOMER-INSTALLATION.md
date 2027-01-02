@@ -120,7 +120,7 @@ pnpm start:customer
 
 ## 5. Run with Docker Compose
 
-The repository includes `engines/customer-provisioning/Dockerfile` and `docker-compose.customer.yml`. Supply these environment values through the customer's protected deployment environment:
+The repository includes `engines/customer-provisioning/Dockerfile` and `docker-compose.customer.yml`. Supply these environment values through the customer's protected deployment environment. Set `DATABASE_URL` to the least-privilege runtime connection, and set `DATABASE_MIGRATION_URL` in the operator shell/secret manager to the separate migration identity:
 
 - `DATABASE_URL`
 - `BANKING_EOS_ADAPTER_FILE`: host path to the reviewed BE-004 adapter.
@@ -130,7 +130,7 @@ Build the image and apply migrations as a one-off job:
 
 ```sh
 docker compose -f docker-compose.customer.yml build
-docker compose -f docker-compose.customer.yml run --rm banking-eos-installer pnpm --dir engines/customer-provisioning install:customer
+docker compose -f docker-compose.customer.yml run --rm -e DATABASE_URL="$DATABASE_MIGRATION_URL" banking-eos-installer pnpm --dir engines/customer-provisioning install:customer
 docker compose -f docker-compose.customer.yml up -d
 ```
 
