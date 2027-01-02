@@ -25,3 +25,6 @@ Foundation contracts and orchestration logic are implemented. Durable database a
 The ICR and operation-store adapters are exported from `src/postgres-store.ts`. They accept a customer-managed PostgreSQL query interface; the host supplies the connection pool and transaction/pool lifecycle. Operation creation, initial step rows and its initial audit event are written in one SQL statement. Configuration approval is a conditional transition from draft to approved, and configuration rows are never overwritten by this adapter.
 
 The SQL migration intentionally does not create login roles or grant runtime permissions. Customer deployment automation must provision least-privilege roles and apply the migration using a separate migration identity. The current adapters are foundational and still require PostgreSQL integration tests, transaction/recovery testing and a reviewed stale-worker lease policy before production use.
+## PostgreSQL integration tests
+
+`tests/postgres.integration.test.ts` applies the provisioning schema to the CI PostgreSQL 16 service and verifies configuration approval, approved-revision lookup, atomic competing step claims, durable success state and rejection of operations based on unapproved revisions. Run with `BE001_TEST_DATABASE_URL` set to a disposable PostgreSQL database.
