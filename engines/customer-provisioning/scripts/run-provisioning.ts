@@ -41,7 +41,9 @@ const ssl = sslMode === "disable" ? false : {
   ...(keyPath ? { key: await fs.readFile(keyPath, "utf8") } : {}),
 };
 const databaseRole = process.env.BANKING_EOS_DATABASE_ROLE;
-if (databaseRole && !/^[a-z_][a-z0-9_]{0,62}$/.test(databaseRole)) throw new Error("BANKING_EOS_DATABASE_ROLE is invalid.");
+if (!databaseRole || !/^[a-z_][a-z0-9_]{0,62}$/.test(databaseRole)) {
+  throw new Error("BANKING_EOS_DATABASE_ROLE must name the pre-created least-privilege PostgreSQL runtime role.");
+}
 
 const pool = new Pool({ connectionString: safeUrl.toString(), ssl, max: 4, connectionTimeoutMillis: 10000, statement_timeout: 30000 });
 try {
@@ -76,7 +78,7 @@ try {
       };
     },
   };
-  const db = new PostgresProvisioningDatabase(pgPool, { ...(databaseRole ? { databaseRole } : {}) });
+  const db = new PostgresProvisioningDatabase(pgPool, { databaseRole });
   const operations = new PostgresProvisioningOperationStore(db);
   const audit = new PostgresProvisioningAuditSink(db);
   const executor = new RegisteredProvisioningStepExecutor(adapters.handlers);
