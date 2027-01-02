@@ -12,6 +12,7 @@ export interface ProvisioningPgPool extends ProvisioningPgQueryable { connect():
  */
 export class PostgresProvisioningDatabase implements ProvisioningPgQueryable {
   private readonly context = new AsyncLocalStorage<ProvisioningPgQueryable>();
+  private readonly perQueryScope = new AsyncLocalStorage<{ institutionId: string }>();
 
   constructor(private readonly pool: ProvisioningPgPool, private readonly options: { databaseRole?: string } = {}) {
     if (options.databaseRole && !/^[a-z_][a-z0-9_]{0,62}$/.test(options.databaseRole)) {
@@ -20,7 +21,11 @@ export class PostgresProvisioningDatabase implements ProvisioningPgQueryable {
   }
 
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<ProvisioningQueryResult<Row>> {
-    return (this.context.getStore() ?? this.pool).query<Row>(sql, values);
+    const transaction = this.context.getStore();
+    if (transaction) return transaction.query<Row>(sql, values);
+    const scope = this.perQueryScope.getStore();
+    if (scope) return this.queryInScopedTransaction<Row>(scope.institutionId, sql, values);
+    return this.pool.query<Row>(sql, values);
   }
 
   async runInInstitutionScope<T>(institutionId: string, work: () => Promise<T>): Promise<T> {
@@ -40,4 +45,37 @@ export class PostgresProvisioningDatabase implements ProvisioningPgQueryable {
       client.release();
     }
   }
+  /**
+   * Worker mode: each database statement gets its own short transaction with
+   * institution RLS context. This commits lease claims and step transitions
+   * before handler work, so another worker can observe them and abandoned
+   * leases can be recovered. Handlers must therefore be idempotent across
+   * individual statements.
+   */
+  async runInInstitutionScopePerQuery<T>(institutionId: string, work: () => Promise<T>): Promise<T> {
+    if (!institutionId.trim()) throw new Error("A non-empty institution scope is required.");
+    return this.perQueryScope.run({ institutionId }, work);
+  }
+
+  private async queryInScopedTransaction<Row>(
+    institutionId: string,
+    sql: string,
+    values?: readonly unknown[],
+  ): Promise<ProvisioningQueryResult<Row>> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      if (this.options.databaseRole) await client.query('SET LOCAL ROLE "' + this.options.databaseRole + '"');
+      await client.query("SELECT set_config('app.institution_id',$1,true)", [institutionId]);
+      const result = await client.query<Row>(sql, values);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve the original failure */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
 }
