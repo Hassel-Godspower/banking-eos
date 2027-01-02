@@ -87,6 +87,8 @@ export class DurableExternalStepApprovalService implements ExternalStepApprovalS
     const plan=await this.requirePlan(institutionId,operationId);
     const allowed=new Set(plan.steps.filter(x=>x.requiresExternalChangeApproval).map(x=>x.id));
     for(const id of stepIds) if(!allowed.has(id)) throw new Error("Approval request includes a step outside the external-change plan.");
+    const permissionAction=action==="approve"?"institution.provisioning.external-step.approve":"institution.provisioning.external-step.revoke";
+    for(const id of stepIds) await this.authorization.assertAllowed({actorId:actor.actorId,institutionId,action:permissionAction,resourceId:operationId+":"+id});
     const records:ExternalStepApprovalRecord[]=[];
     for(const stepId of stepIds) {
       if(action==="approve") {
