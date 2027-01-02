@@ -38,6 +38,17 @@ describe("PostgreSQL provisioning adapters", () => {
     await expect(new PostgresProvisioningOperationStore(db).createOrGet(plan, context)).rejects.toThrow("already bound");
   });
 
+  it("atomically refuses an external step claim after approval is revoked", async () => {
+    const db = new FakeDb();
+    db.response = (sql) => sql.includes("SELECT s.state")
+      ? ({ rows: [{ state: "pending", approval_active: false }], rowCount: 1 })
+      : ({ rows: [], rowCount: 0 });
+    const externalStep = { ...plan.steps[0]!, id: "external-idp", requiresExternalChangeApproval: true };
+    const claim = await new PostgresProvisioningOperationStore(db).claimStep("bank-1", "op-1", externalStep, 1, { workerId: "worker-1", leaseSeconds: 30 });
+    expect(claim).toBe("approval-required");
+    expect(db.calls[0]!.sql).toContain("provisioning_step_approvals");
+    expect(db.calls[0]!.values[6]).toBe(true);
+  });
   it("approves only a draft revision and returns the database digest", async () => {
     const db = new FakeDb();
     db.response = () => ({ rows: [{ content_digest: "a".repeat(64), schema_version: "1.0" }], rowCount: 1 });
