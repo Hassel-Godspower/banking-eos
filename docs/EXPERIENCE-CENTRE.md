@@ -4,108 +4,63 @@
 
 The Experience Centre is the public-facing product demonstration and conversion experience for prospective institutions. It must help a visitor understand the platform, explore its operating model, test a fictional or non-sensitive institution profile, see an illustrative institutional workspace, and move into a qualified deployment conversation or purchase/download flow.
 
-The initial browser prototype is located at `experience-centre/index.html`. It is a static, dependency-free demonstration and can be hosted as a static website path or subdomain. It is not the customer installer, not a production provisioning console and not connected to the PostgreSQL registry.
+The browser prototype is at `experience-centre/index.html`. The repository homepage at `index.html` is the central Banking EOS product site and preview gallery. It loads published entries from `previews/registry.json`, so product builds can be opened from one homepage.
 
 ## Visitor journey
 
-1. **Discover** — concise overview of Banking EOS and its boundary as an institutional operating system, not a core banking transaction engine.
-2. **Explore** — guided journey covering installation, institutional configuration, provisioning and employee activation.
-3. **Configure** — enter institution name, type, jurisdiction, workforce band, location band, departments, roles and selected modules.
-4. **Preview** — render a simulated institutional workspace: institution identity, organisational units, reporting hierarchy, role profiles, selected modules and employee workspace concepts.
-5. **Convert** — request deployment information, schedule a consultation, purchase an eligible licence, or download the installer after entitlement and release checks.
+1. **Discover** — understand Banking EOS as an institutional operating system, not a core banking transaction engine.
+2. **Explore** — open published product builds from the central homepage gallery.
+3. **Configure** — use the Experience Centre to enter a fictional/non-sensitive institution name, type, jurisdiction, workforce band, departments, roles and selected modules.
+4. **Preview** — see an illustrative workspace with organisation units, reporting hierarchy, role profiles, modules and synthetic management indicators.
+5. **Convert** — request deployment information through HighValue Solutions.
 
 ## Preview safety and honesty
 
-- The initial prototype processes input in the visitor's browser and does not submit it to a server.
-- Display a clear warning not to enter credentials, customer records, account numbers, personal data or confidential information.
-- The preview is illustrative only. It must never be represented as a validated institutional configuration, security assessment, compliance certification, deployment plan or live software instance.
-- Do not connect this public demo to BE-004, customer databases, production integrations, real employee directories or the provisioning orchestrator.
-- Do not allow preview-generated content to create accounts, grant permissions, provision infrastructure or call external systems.
-- Escape all visitor-entered values before rendering. Apply server-side validation and rate limits if a future version introduces server persistence or lead capture.
-- Provide a clear data-retention notice before collecting contact information. Do not require personal details to use the preview.
+- The Experience Centre processes institution-builder input in the browser and does not submit it to a server.
+- Do not enter credentials, customer records, account numbers, personal data or confidential information.
+- Previews are illustrative only. They are not validated configurations, security assessments, compliance certifications, deployment plans or live software instances.
+- Never connect the public demo to BE-004, customer databases, production integrations, real employee directories or the provisioning orchestrator.
+- Preview-generated content cannot create accounts, grant permissions, provision infrastructure or call external systems.
+- Escape visitor-entered values before rendering. Obtain consent and define retention before collecting contact information.
 - Use synthetic demo records only.
 
-## Preview evolution
+## Preview gallery registry
 
-### Stage 1 — static browser simulation (implemented)
+`previews/registry.json` is the source of truth for public preview cards. Each entry contains a stable ID, title, category, version, publication status, short description and URL. Only entries with `status: "published"` are rendered. URLs must be HTTP(S); external links open separately with `noopener`.
 
-- Institutional profile form.
-- Configurable department and role lists.
-- Module selection.
-- Generated institutional dashboard mock-up with explicitly synthetic management indicators.
-- Installer readiness walkthrough covering on-premises, private-cloud, hybrid and air-gapped profiles; platform and database selection; simulated approval gates.
-- Role switcher with distinct executive, control/compliance, manager and employee workspace views.
-- Click-through sample approval workflow with clearly simulated states.
+When a new Vercel, web, mobile or desktop preview is ready, add or update its registry entry in the same pull request as the build. Keep old builds as `retired` or `draft` rather than deleting provenance. Never register private customer deployments, authenticated internal URLs, temporary credentials or customer data. The homepage gallery is intentionally a public directory, not a deployment control plane.
+
+Validate the gallery with `pnpm test:homepage-previews`. The Experience Centre has its own browser-only validation via `pnpm test:experience-centre`.
+
+## Current Experience Centre capabilities
+
+- Institution profile form with departments, role profiles and module selections.
+- Generated illustrative institutional dashboard.
+- Installer readiness walkthrough for on-premises, private-cloud, hybrid and air-gapped targets.
+- Role switcher with executive, control/compliance, manager and employee workspace views.
+- Sample approval workflow with simulated states.
 - Sample institution loader.
 - Responsive layout and explicit demo-mode disclosure.
-- Automated CI validation of inline JavaScript syntax, required interactions and the no-network browser-only boundary.
-- No server persistence and no external calls.
+- No server persistence and no external calls from the Experience Centre simulation.
 
-### Stage 2 — guided product walkthrough (partially implemented)
+## Not represented as live capabilities
 
-Implemented in the browser prototype:
-- Installer readiness walkthrough with deployment profile, operating environment and database strategy selection; output is simulated only.
-- Synthetic management dashboard indicators inside the generated institutional preview.
+The public previews do not execute the customer installer, authenticate through BE-004, create a real institution, generate signed employee applications, provision temporal links, connect to banking systems or issue licences. Those remain customer-deployment and product-release workstreams.
 
-Remaining guided tours:
+## Future preview evolution
 
-- Institutional configuration and legal identity.
-- Organisation chart, roles and reporting relationships.
-- Workflow and approval designer.
-- Employee portal and app-generation journey.
-- Temporal link expiry and revocation concepts.
-- Governance, audit and reporting.
-
-Every screen must be labelled as a demonstration, and simulated actions must not imply that live infrastructure has changed.
-
-### Stage 3 — server-generated preview and qualified lead handoff
-
-Only after privacy, security and retention design:
-- Validate a structured preview request against a versioned public-demo schema.
-- Store only the minimum data required and obtain consent before contact capture.
-- Generate a signed, expiring preview reference, not a production tenant or a reusable access credential.
-- Keep preview data in an isolated demo store with automatic expiry and deletion.
-- Allow the visitor to export a non-sensitive preview summary.
-- Provide a consent-based handoff to sales / deployment assessment.
-- Prevent public demo requests from reaching customer-owned provisioning APIs.
-
-### Stage 4 — purchase and installer entitlement
-
-- Explain licence editions, deployment options, support and implementation scope.
-- Collect only necessary billing and contracting information through an approved payment/contract process.
-- Verify entitlement server-side before offering an installer download.
-- Serve signed, versioned installer packages with checksums, provenance, release notes and supported-platform matrix.
-- Installer activation must still occur in the customer's own environment and must not use demo credentials or demo configuration.
-- Never expose private signing keys or privileged deployment secrets in the public site.
-
-## Conversion events to measure
-
-Use privacy-respecting aggregate analytics for:
-- Tour started/completed.
-- Preview generated.
-- Preview module selections (aggregate only).
-- Deployment information requested.
-- Sales consultation requested.
-- Purchase started/completed.
-- Installer download initiated/completed.
-
-Do not log raw institution forms or confidential content into analytics.
+- Add guided tours for employee app generation, temporal link expiry/revocation, governance, audit and reporting.
+- Add isolated server-generated previews only after privacy, retention and security design.
+- Add purchase and installer downloads only after server-side entitlement checks and signed release distribution.
+- Keep all demo input isolated from customer provisioning APIs.
 
 ## Acceptance gates
 
 - Mobile and desktop usability.
 - Keyboard-accessible form and clear focus states.
 - Input escaping and length limits.
-- No external requests from the Stage 1 preview.
 - Clear simulation disclaimer and safe-data warning.
 - No live provisioning, access grants or banking integrations.
-- Role switching, sample workflow actions and installer readiness walkthrough remain local demonstrations.
-- Management indicators are synthetic, illustrative values and are not derived from customer systems.
-- Automated Experience Centre validation passes in CI.
+- Automated Experience Centre and homepage gallery validation passes in CI.
 - CTA links resolve to approved sales / purchase / release endpoints.
 - Privacy notice and consent are present before any future personal-data collection.
-- Automated tests for input validation, escaping, preview rendering and no-network behaviour before production promotion.
-
-## Website integration
-
-The static prototype is at `/experience-centre/` when hosted from the repository's static root, or can be mounted as a dedicated subdomain. The actual public product website/repository and deployment target must be confirmed before connecting its navigation, analytics, purchase system and installer distribution.
