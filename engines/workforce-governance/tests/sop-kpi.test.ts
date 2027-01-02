@@ -31,7 +31,7 @@ describe("SOP lifecycle", () => {
     expect(() => createSopTaskOccurrence({ sop, taskId: "task-001", employeeId: "staff-01", supervisorId: "staff-01", scheduledFor: "2027-01-02T07:00:00Z", dueAt: "2027-01-02T07:30:00Z" })).toThrow(/own SOP supervisor/);
   });
   it("requires the employee's required steps and evidence before supervisor review", () => {
-    expect(() => submitSopTask({ task: task(), sop, actorId: "staff-01", completedStepIds: ["vault-check"], evidenceRefs: [], submittedAt: "2027-01-02T07:25:00Z" })).toThrow(/Evidence is required/);
+    expect(() => submitSopTask({ task: task(), sop, actorId: "staff-01", completedStepIds: ["vault-check", "system-check"], evidenceRefs: [], submittedAt: "2027-01-02T07:25:00Z" })).toThrow(/Evidence is required/);
     const submitted = submitSopTask({ task: task(), sop, actorId: "staff-01", completedStepIds: ["vault-check", "system-check"], evidenceRefs: ["evidence:photo-1"], submittedAt: "2027-01-02T07:25:00Z" });
     expect(submitted.state).toBe("submitted");
     expect(() => reviewSopTask({ task: submitted, actorId: "staff-01", decision: "confirm", reviewedAt: "2027-01-02T07:28:00Z" })).toThrow(/assigned supervisor/);
