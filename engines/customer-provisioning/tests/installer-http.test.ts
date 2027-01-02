@@ -60,7 +60,7 @@ describe("customer installer HTTP boundary", () => {
   });
 
   it("restores a saved configuration draft through the authenticated institution-scoped route", async () => {
-    const saved = { institutionId: "bank-tenant-a", revision: 3, schemaVersion: "1.0", contentDigest: "d".repeat(64), content: { institutionId: "bank-tenant-a" } };
+    const saved = { institutionId: "bank-tenant-a", revision: 3, schemaVersion: "1.0", contentDigest: "d".repeat(64), content: { institutionId: "bank-tenant-a" }, status: "draft" };
     const { base, service } = await start(true);
     service.getDraft = vi.fn(async () => saved);
     const response = await fetch(base + "/api/installer/v1/institutions/bank-tenant-a/configuration/3", {
