@@ -11,12 +11,13 @@ export interface ProvisioningPgQueryable {
 }
 
 function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (Array.isArray(value)) return "[" + value.map(item => item === undefined ? "null" : canonicalJson(item)).join(",") + "]";
   if (value !== null && typeof value === "object") {
     const object = value as Record<string, unknown>;
-    return "{" + Object.keys(object).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(object[key])).join(",") + "}";
+    return "{" + Object.keys(object).filter(key => object[key] !== undefined).sort()
+      .map(key => JSON.stringify(key) + ":" + canonicalJson(object[key])).join(",") + "}";
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
 export const computeContentDigest = (value: unknown): string =>
   createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
