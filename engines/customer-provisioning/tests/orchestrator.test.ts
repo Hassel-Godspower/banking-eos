@@ -16,6 +16,7 @@ const context: AuditContext = { actorId: "operator-1", institutionId: "bank-1", 
 class MemoryStore implements ProvisioningOperationStore {
   states = new Map<string, "pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">();
   operationState = "";
+  async getStatus() { return null; }
   async createOrGet() {}
   async claimStep(_institution: string, _op: string, s: ProvisioningStep): Promise<"claimed" | "already-succeeded" | "already-running"> {
     const state = this.states.get(s.id) ?? "pending";
