@@ -96,31 +96,36 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
   async createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void> {
     if (context.institutionId !== plan.institutionId) throw new Error("Institution scope mismatch.");
     const planDigest = digest(plan);
-    const inserted = await this.db.query(
-      `INSERT INTO customer_provisioning.provisioning_operations
-       (operation_id,deployment_id,institution_id,config_revision,plan_digest,plan,state,created_by,correlation_id)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb,'provisioning',$7,$8)
-       ON CONFLICT (operation_id) DO NOTHING`,
-      [plan.operationId, plan.deploymentId, plan.institutionId, plan.configRevision, planDigest, JSON.stringify(plan), context.actorId, context.correlationId],
+    // One statement makes operation creation, step creation and initial audit atomic.
+    const result = await this.db.query<OperationRow>(
+      `WITH inserted_operation AS (
+         INSERT INTO customer_provisioning.provisioning_operations
+         (operation_id,deployment_id,institution_id,config_revision,plan_digest,plan,state,created_by,correlation_id)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,'provisioning',$7,$8)
+         ON CONFLICT (operation_id) DO NOTHING
+         RETURNING operation_id
+       ), inserted_steps AS (
+         INSERT INTO customer_provisioning.provisioning_steps
+         (operation_id,step_id,idempotency_key,state)
+         SELECT io.operation_id, step.id, step.idempotency_key, 'pending'
+         FROM inserted_operation io
+         CROSS JOIN LATERAL jsonb_to_recordset($6::jsonb -> 'steps') AS step(id text, idempotency_key text)
+         RETURNING step_id
+       ), inserted_audit AS (
+         INSERT INTO customer_provisioning.provisioning_audit_events
+         (operation_id,institution_id,actor_id,correlation_id,event_type,details,occurred_at)
+         SELECT operation_id,$3,$7,$8,'operation.initialized',jsonb_build_object('planDigest',$5),$9
+         FROM inserted_operation
+         RETURNING event_id
+       )
+       SELECT plan_digest,institution_id
+       FROM customer_provisioning.provisioning_operations WHERE operation_id=$1`,
+      [plan.operationId, plan.deploymentId, plan.institutionId, plan.configRevision, planDigest, JSON.stringify(plan), context.actorId, context.correlationId, context.occurredAt],
     );
-    const existing = await this.db.query<OperationRow>(
-      "SELECT plan_digest,institution_id FROM customer_provisioning.provisioning_operations WHERE operation_id=$1",
-      [plan.operationId],
-    );
-    const row = existing.rows[0];
+    const row = result.rows[0];
     if (!row || row.institution_id !== plan.institutionId || row.plan_digest !== planDigest) {
       throw new Error("Operation ID is already bound to a different institution or plan.");
     }
-    if ((inserted.rowCount ?? 0) > 0) {
-      for (const step of plan.steps) {
-        await this.db.query(
-          `INSERT INTO customer_provisioning.provisioning_steps
-           (operation_id,step_id,idempotency_key,state) VALUES ($1,$2,$3,'pending')`,
-          [plan.operationId, step.id, step.idempotencyKey],
-        );
-      }
-    }
-    await this.audit(plan.operationId, context, "operation.initialized", { planDigest });
   }
 
   async claimStep(operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim> {
