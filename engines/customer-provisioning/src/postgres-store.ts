@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { AuditContext, InstitutionConfigurationRef, ProvisioningPlan, ProvisioningStep } from "./index.js";
-import type { ProvisioningOperationStore, StepClaim } from "./orchestrator.js";
+import type { ProvisioningOperationStore, ProvisioningOperationStatus, StepClaim } from "./orchestrator.js";
 
 export interface ProvisioningQueryResult<Row = Record<string, unknown>> {
   rows: Row[];
@@ -96,6 +96,39 @@ export class PostgresInstitutionConfigurationRegistry implements InstitutionConf
  */
 export class PostgresProvisioningOperationStore implements ProvisioningOperationStore {
   constructor(private readonly db: ProvisioningPgQueryable) {}
+
+  async getStatus(institutionId: string, operationId: string): Promise<ProvisioningOperationStatus | null> {
+    const operation = await this.db.query<{
+      operation_id: string; institution_id: string; config_revision: number; state: ProvisioningOperationStatus["state"];
+      created_at: Date | string; updated_at: Date | string;
+    }>(
+      `SELECT operation_id,institution_id,config_revision,state,created_at,updated_at
+       FROM customer_provisioning.provisioning_operations
+       WHERE operation_id=$1 AND institution_id=$2`,
+      [operationId, institutionId],
+    );
+    const row = operation.rows[0];
+    if (!row) return null;
+    const steps = await this.db.query<{
+      step_id: string; state: ProvisioningOperationStatus["steps"][number]["state"];
+      attempt_count: number; error_code: string | null; updated_at: Date | string;
+    }>(
+      `SELECT s.step_id,s.state,s.attempt_count,s.error_code,s.updated_at
+       FROM customer_provisioning.provisioning_steps s
+       JOIN customer_provisioning.provisioning_operations o ON o.operation_id=s.operation_id
+       WHERE s.operation_id=$1 AND o.institution_id=$2 ORDER BY s.step_id`,
+      [operationId, institutionId],
+    );
+    const iso = (value: Date | string) => value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+    return {
+      operationId: row.operation_id, institutionId: row.institution_id, configRevision: Number(row.config_revision),
+      state: row.state, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
+      steps: steps.rows.map(step => ({
+        stepId: step.step_id, state: step.state, attemptCount: Number(step.attempt_count),
+        ...(step.error_code ? { errorCode: step.error_code } : {}), updatedAt: iso(step.updated_at),
+      })),
+    };
+  }
 
   async createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void> {
     if (context.institutionId !== plan.institutionId) throw new Error("Institution scope mismatch.");
