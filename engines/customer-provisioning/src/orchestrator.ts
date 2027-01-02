@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "./index.js";
 
-export type StepClaim = "claimed" | "already-succeeded" | "already-running";
+export type StepClaim = "claimed" | "already-succeeded" | "already-running" | "approval-required";
 
 export interface ProvisioningStepStatus {
   stepId: string;
@@ -180,6 +180,10 @@ export class ProvisioningOrchestrator {
       if (claim === "already-running") {
         await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
         return { operationId: plan.operationId, state: "failed-retryable", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_ALREADY_RUNNING" };
+      }
+      if (claim === "approval-required") {
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
+        return { operationId: plan.operationId, state: "blocked", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "EXTERNAL_APPROVAL_REQUIRED" };
       }
 
       const controller = new AbortController();
