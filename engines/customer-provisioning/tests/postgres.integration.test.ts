@@ -158,6 +158,5 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
     await expect(db.runInInstitutionScope(institutionA, () => new PostgresProvisioningAuditSink(db).record("cross-tenant.audit", {
       actorId: "tenant-a-admin", institutionId: institutionB, correlationId: randomUUID(), occurredAt: new Date().toISOString(),
     }, {}))).rejects.toThrow(/row-level security policy/);
-    });
   });
 });
