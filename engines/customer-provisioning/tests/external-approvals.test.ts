@@ -16,7 +16,7 @@ const plan:ProvisioningPlan={
 };
 function fixture(){
  const queries:string[]=[];
- const db={query:vi.fn(async(sql:string)=>{queries.push(sql);return {rows:[{approved_at:actor.occurredAt,approved_by:actor.actorId}],rowCount:1};})} as unknown as ProvisioningPgQueryable;
+ const db={query:vi.fn(async(sql:string)=>{queries.push(sql);if(sql.includes("SELECT step_id"))return {rows:[{step_id:"configure-federated-identity"}],rowCount:1};return {rows:[{approved_at:actor.occurredAt,approved_by:actor.actorId}],rowCount:1};})} as unknown as ProvisioningPgQueryable;
  const operations={getPlan:vi.fn(async()=>plan)} as unknown as ProvisioningOperationStore;
  const authorization={assertAllowed:vi.fn(async()=>{})} as unknown as AuthorizationBoundary;
  const audit={record:vi.fn(async()=>{})} as unknown as ProvisioningAuditSink;
