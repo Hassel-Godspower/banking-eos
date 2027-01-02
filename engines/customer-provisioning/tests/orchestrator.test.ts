@@ -58,6 +58,18 @@ describe("provisioning orchestrator", () => {
     expect(executed).toEqual(["schema", "identity", "edge-route"]);
   });
 
+  it("rechecks an external approval immediately before claiming the step", async () => {
+    const store = new MemoryStore();
+    const executed: string[] = [];
+    const executor: ProvisioningStepExecutor = { execute: async ({ step: s }) => { executed.push(s.id); return {}; } };
+    const isApproved = async () => false;
+    const result = await new ProvisioningOrchestrator(store, executor).run(plan, context, { approvedExternalStepIds: new Set(["edge-route"]), isExternalStepApproved: isApproved });
+    expect(result.state).toBe("blocked");
+    expect(result.blockedStepId).toBe("edge-route");
+    expect(executed).toEqual(["schema", "identity"]);
+    expect(store.states.get("edge-route")).toBeUndefined();
+  });
+
   it("aborts a step when its configured timeout elapses and records a retryable failure", async () => {
     const store = new MemoryStore();
     const shortPlan = { ...plan, steps: [{ ...step("slow"), timeoutSeconds: 1 }] };
