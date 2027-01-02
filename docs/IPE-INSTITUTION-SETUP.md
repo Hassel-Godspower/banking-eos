@@ -56,3 +56,16 @@ Not yet implemented:
 - End-to-end testing in a customer-managed environment.
 
 This contract is an engineering foundation, not a production-ready installer.
+
+## Authenticated installer service boundary
+
+The next implementation increment adds `src/installer-service.ts`, an application-service boundary between a future HTTP installer host and the existing ICR/operation-store adapters.
+
+- The host must authenticate the session and construct trusted actor, institution, correlation and timestamp context. These values must not be trusted from the request body.
+- Draft creation, approval and provisioning-plan preparation each call the injected `AuthorizationBoundary` (BE-004 integration point) before touching persistence.
+- Drafts are validated before persistence and must match the authorized institution scope.
+- Provisioning plans can be prepared only from an approved, revalidated configuration revision; operation creation is delegated to the institution-scoped durable operation store.
+- Audit events are emitted for draft save, approval and plan preparation.
+- The service has no HTTP listener, session implementation, authorization implementation, provider executor or external side effects. A host must inject the real BE-004 adapter and customer-managed persistence/audit implementations.
+
+Tests cover authorization denial, cross-institution rejection, approval gating and approved-revision-only plan creation. This is a server-side service boundary, not a deployed or production-ready installer API.
