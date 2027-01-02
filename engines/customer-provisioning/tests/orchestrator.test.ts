@@ -30,6 +30,7 @@ class MemoryStore implements ProvisioningOperationStore {
   async markStepFailed(_institution: string, _op: string, id: string, _code: string, retryable: boolean) { this.states.set(id, retryable ? "failed-retryable" : "failed-terminal"); }
   async markOperationState(_institution: string, _op: string, state: string) { this.operationState = state; }
   async getStepState(_institution: string, _op: string, id: string) { return this.states.get(id) ?? "pending"; }
+  async getStepAttemptCount() { return 0; }
 }
 
 describe("provisioning orchestrator", () => {
