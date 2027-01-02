@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { PostgresProvisioningOperationStore, PostgresInstitutionConfigurationRegistry, type ProvisioningPgQueryable, type ProvisioningQueryResult } from "../src/postgres-store.js";
 import type { AuditContext, ProvisioningPlan } from "../src/index.js";
@@ -21,7 +22,8 @@ const context: AuditContext = { actorId: "operator-1", institutionId: "bank-1", 
 describe("PostgreSQL provisioning adapters", () => {
   it("creates operation, steps and initial audit in one atomic SQL statement", async () => {
     const db = new FakeDb();
-    db.response = () => ({ rows: [{ plan_digest: "digest", institution_id: "bank-1" }], rowCount: 1 });
+    const planDigest = createHash("sha256").update(JSON.stringify(plan), "utf8").digest("hex");
+    db.response = () => ({ rows: [{ plan_digest: planDigest, institution_id: "bank-1" }], rowCount: 1 });
     await new PostgresProvisioningOperationStore(db).createOrGet(plan, context);
     expect(db.calls).toHaveLength(1);
     expect(db.calls[0]!.sql).toContain("inserted_steps AS");
