@@ -27,6 +27,8 @@ describe("PostgreSQL provisioning adapters", () => {
     await new PostgresProvisioningOperationStore(db).createOrGet(plan, context);
     expect(db.calls).toHaveLength(1);
     expect(db.calls[0]!.sql).toContain("inserted_steps AS");
+    expect(db.calls[0]!.sql).toContain('step."idempotencyKey"');
+    expect(db.calls[0]!.sql).toContain('AS step(id text, "idempotencyKey" text)');
     expect(db.calls[0]!.sql).toContain("inserted_audit AS");
   });
 
