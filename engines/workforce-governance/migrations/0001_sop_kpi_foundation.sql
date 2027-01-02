@@ -14,12 +14,13 @@ CREATE TABLE IF NOT EXISTS workforce_governance.sop_definitions (
   status text NOT NULL CHECK (status IN ('draft','published','retired')),
   authored_by text NOT NULL,
   approved_by text,
+  approved_at timestamptz,
   effective_from timestamptz NOT NULL,
   effective_until timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (institution_id,sop_id,revision),
   CHECK (effective_until IS NULL OR effective_until > effective_from),
-  CHECK (status <> 'published' OR (approved_by IS NOT NULL AND approved_by <> authored_by))
+  CHECK (status <> 'published' OR (approved_by IS NOT NULL AND approved_by <> authored_by AND approved_at IS NOT NULL))
 );
 
 CREATE TABLE IF NOT EXISTS workforce_governance.sop_task_occurrences (
@@ -65,6 +66,10 @@ CREATE TABLE IF NOT EXISTS workforce_governance.kpi_definitions (
   department_unit_id text NOT NULL,
   status text NOT NULL CHECK (status IN ('draft','published','retired')),
   definition jsonb NOT NULL,
+  authored_by text NOT NULL,
+  approved_by text,
+  approved_at timestamptz,
+  CHECK (status <> 'published' OR (approved_by IS NOT NULL AND approved_by <> authored_by AND approved_at IS NOT NULL)),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (institution_id,kpi_id,revision)
 );

@@ -10,7 +10,7 @@ const sop: SopDefinition = {
     { id: "system-check", title: "Check systems", instruction: "Confirm approved systems are available.", required: true, evidenceRequired: false },
   ],
   effectiveFrom: "2027-01-01T00:00:00.000Z", authoredBy: "ops-author",
-  approvedBy: "ops-head", status: "published",
+  approvedBy: "ops-head", approvedAt: "2027-01-01T12:00:00Z", status: "published",
 };
 const task = () => createSopTaskOccurrence({
   sop, taskId: "task-001", employeeId: "staff-01", supervisorId: "supervisor-01",
@@ -41,10 +41,10 @@ describe("SOP lifecycle", () => {
 });
 describe("KPI assessment", () => {
   it("assesses higher-is-better and lower-is-better without inventing source data", () => {
-    expect(assessKpi({ institutionId: "bank-001", kpiId: "sla", revision: 1, name: "SLA", departmentUnitId: "ops", applicableRoleProfileIds: ["staff"], unit: "%", direction: "higher-is-better", aggregation: "percentage", target: 95, period: "monthly", source: "system-integration", status: "published" }, 97).status).toBe("above-target");
-    expect(assessKpi({ institutionId: "bank-001", kpiId: "errors", revision: 1, name: "Errors", departmentUnitId: "ops", applicableRoleProfileIds: ["staff"], unit: "count", direction: "lower-is-better", aggregation: "sum", target: 2, period: "daily", source: "manual-attested", status: "published" }, 4).status).toBe("below-target");
+    expect(assessKpi({ institutionId: "bank-001", kpiId: "sla", revision: 1, name: "SLA", departmentUnitId: "ops", applicableRoleProfileIds: ["staff"], unit: "%", direction: "higher-is-better", aggregation: "percentage", target: 95, period: "monthly", source: "system-integration", authoredBy: "manager", approvedBy: "head", approvedAt: "2027-01-01T12:00:00Z", status: "published" }, 97).status).toBe("above-target");
+    expect(assessKpi({ institutionId: "bank-001", kpiId: "errors", revision: 1, name: "Errors", departmentUnitId: "ops", applicableRoleProfileIds: ["staff"], unit: "count", direction: "lower-is-better", aggregation: "sum", target: 2, period: "daily", source: "manual-attested", authoredBy: "manager", approvedBy: "head", approvedAt: "2027-01-01T12:00:00Z", status: "published" }, 4).status).toBe("below-target");
   });
   it("handles target ranges explicitly", () => {
-    expect(assessKpi({ institutionId: "bank-001", kpiId: "risk", revision: 1, name: "Risk", departmentUnitId: "ops", applicableRoleProfileIds: ["staff"], unit: "%", direction: "target-range", aggregation: "average", target: 5, lowerBound: 3, upperBound: 7, period: "monthly", source: "manual-attested", status: "published" }, 8).status).toBe("outside-range");
+    expect(assessKpi({ institutionId: "bank-001", kpiId: "risk", revision: 1, name: "Risk", departmentUnitId: "ops", applicableRoleProfileIds: ["staff"], unit: "%", direction: "target-range", aggregation: "average", target: 5, lowerBound: 3, upperBound: 7, period: "monthly", source: "manual-attested", authoredBy: "manager", approvedBy: "head", approvedAt: "2027-01-01T12:00:00Z", status: "published" }, 8).status).toBe("outside-range");
   });
 });
