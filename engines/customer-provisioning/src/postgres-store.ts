@@ -243,27 +243,27 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     return "already-running";
   }
 
-  async markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string, workerId?: string): Promise<void> {
+  async markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest: string | undefined, workerId: string): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
        SET state='succeeded',output_digest=$4,error_code=NULL,completed_at=now(),updated_at=now(),
            lease_owner=NULL,lease_expires_at=NULL
-       WHERE operation_id=$1 AND step_id=$3 AND state='running' AND ($5::text IS NULL OR lease_owner=$5)
+       WHERE operation_id=$1 AND step_id=$3 AND state='running' AND lease_owner=$5
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
-      [operationId, institutionId, stepId, outputDigest ?? null, workerId ?? null],
+      [operationId, institutionId, stepId, outputDigest ?? null, workerId],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Step success transition lost its running claim.");
   }
 
-  async markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId?: string): Promise<void> {
+  async markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean, workerId: string): Promise<void> {
     const result = await this.db.query(
       `UPDATE customer_provisioning.provisioning_steps
        SET state=$4,error_code=$5,completed_at=now(),updated_at=now(),lease_owner=NULL,lease_expires_at=NULL
-       WHERE operation_id=$1 AND step_id=$3 AND state='running' AND ($6::text IS NULL OR lease_owner=$6)
+       WHERE operation_id=$1 AND step_id=$3 AND state='running' AND lease_owner=$6
          AND EXISTS (SELECT 1 FROM customer_provisioning.provisioning_operations o
                      WHERE o.operation_id=$1 AND o.institution_id=$2)`,
-      [operationId, institutionId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120), workerId ?? null],
+      [operationId, institutionId, stepId, retryable ? "failed-retryable" : "failed-terminal", errorCode.slice(0, 120), workerId],
     );
     if ((result.rowCount ?? 0) !== 1) throw new Error("Step failure transition lost its running claim.");
   }
