@@ -61,6 +61,16 @@ GRANT INSERT
   ON customer_provisioning.installer_audit_events
   TO banking_eos_runtime;
 
+GRANT SELECT, INSERT, UPDATE
+  ON customer_provisioning.provisioning_step_approvals,
+     customer_provisioning.institution_installations,
+     customer_provisioning.institution_setup_snapshots,
+     customer_provisioning.institution_org_units,
+     customer_provisioning.institution_role_profiles,
+     customer_provisioning.institution_enabled_modules,
+     customer_provisioning.institution_readiness
+  TO banking_eos_runtime;
+
 GRANT USAGE, SELECT ON SEQUENCE
   customer_provisioning.provisioning_audit_events_event_id_seq
   TO banking_eos_runtime;
@@ -100,6 +110,8 @@ export async function createInstallerAdapters({ pool }) {
 The HTTP host requires a Bearer token and invokes the authenticator for each API request. The application service separately calls the authorization boundary for each action. The institution ID in the URL must match the authenticated institution context. Each request runs in a transaction with a transaction-local institution scope; PostgreSQL row-level security policies and composite foreign keys enforce that scope for configuration, operations, steps and audit events. The scope is reset automatically when the connection returns to the pool. The console does not persist the short-lived token in local or session storage.
 
 The adapter is customer code and must be reviewed, tested and deployed by the institution. Do not expose the service until this adapter is connected and verified.
+
+The installer supplies the durable external-step approval store itself; the adapter does not implement an approval resolver. BE-004 must authorize these actions: `institution.provisioning.external-step.approve`, `institution.provisioning.external-step.revoke`, and `institution.provisioning.approval.read`. The authenticated approval endpoints accept only step IDs marked as external-change steps in the stored provisioning plan. Approval and revocation evidence is persisted in `provisioning_step_approvals`. The customer worker reads only currently approved rows. An approval cannot authorize a local step or a step belonging to another operation or institution.
 
 ## 4. Run directly on the customer host
 
@@ -149,7 +161,8 @@ Open the customer-hosted URL at `https://<customer-hostname>/installer` through 
 5. If you return later or refresh the console, enter the same revision number and choose **Load saved draft**. The server authorizes the read through BE-004, revalidates the stored content and verifies its canonical content digest before returning it. This also restores the approved state if the revision has already been approved, so you can continue to plan preparation.
 6. Review the revision and approve it using an actor authorized by BE-004. The server re-reads the persisted draft, revalidates it and verifies its canonical content digest before approval.
 7. Prepare the provisioning plan from the approved revision. Copy the returned operation ID into your institution's change record.
-8. To resume status review after a browser refresh, paste the saved operation ID into the Operation ID field and choose **Refresh operation status**.
+8. For plans containing external changes, review the exact external step IDs and approve only those covered by the institution's change approval. The worker refuses external steps without a current approval; approvals can be revoked through the separate BE-004 action.
+9. To resume status review after a browser refresh, paste the saved operation ID into the Operation ID field and choose **Refresh operation status**.
 
 Role profiles in this form are descriptive scope profiles, not permission grants. BE-004 remains authoritative for identity and authorization. Never enter passwords, database URLs, API keys, customer account records or other secrets in the configuration form.
 
