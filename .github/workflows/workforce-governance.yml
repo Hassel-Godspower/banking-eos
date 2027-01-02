@@ -7,6 +7,7 @@ on:
       - "docs/WORKFORCE-SCHEDULER.md"
       - "docs/WORKFORCE-TASK-EXECUTION.md"
       - "docs/WORKFORCE-HTTP-ADAPTER.md"
+      - "docs/WORKFORCE-SOP-POSTGRES.md"
       - ".github/workflows/workforce-governance.yml"
   pull_request:
     paths:
