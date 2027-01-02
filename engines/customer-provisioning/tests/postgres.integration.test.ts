@@ -53,11 +53,11 @@ describe("PostgreSQL customer provisioning persistence", () => {
     const context: AuditContext = { actorId: "test-operator", institutionId, correlationId: randomUUID(), occurredAt: new Date().toISOString() };
     const store = new PostgresProvisioningOperationStore(db);
     await store.createOrGet(plan, context);
-    const claims = await Promise.all([store.claimStep(operationId, step, 1), store.claimStep(operationId, step, 1)]);
+    const claims = await Promise.all([store.claimStep(institutionId, operationId, step, 1), store.claimStep(operationId, step, 1)]);
     expect(claims.sort()).toEqual(["already-running", "claimed"]);
-    await store.markStepSucceeded(operationId, step.id, "sha256:test-output");
-    expect(await store.getStepState(operationId, step.id)).toBe("succeeded");
-    await store.markOperationState(operationId, "ready");
+    await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output");
+    expect(await store.getStepState(institutionId, operationId, step.id)).toBe("succeeded");
+    await store.markOperationState(institutionId, operationId, "ready");
   });
 
   it("refuses to create an operation from an unapproved configuration revision", async () => {
