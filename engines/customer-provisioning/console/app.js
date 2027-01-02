@@ -70,7 +70,7 @@
       state.approved = saved.status === "approved";
       $("approveDraft").disabled = state.approved;
       $("preparePlan").disabled = !state.approved;
-      setResult((state.approved ? "Approved configuration restored" : "Saved draft restored") + " from your customer-managed database.\\nRevision: " + saved.revision + "\\nSHA-256 verified: " + saved.contentDigest + (state.approved ? "\\nApprover: " + saved.approvedBy : ""), "success");
+      setResult((state.approved ? "Approved configuration restored" : "Saved draft restored") + " from your customer-managed database.\nRevision: " + saved.revision + "\nSHA-256 verified: " + saved.contentDigest + (state.approved ? "\nApprover: " + saved.approvedBy : ""), "success");
     } catch (error) { setResult(error.message, "error"); }
   });
   $("approveDraft").addEventListener("click", async () => {
