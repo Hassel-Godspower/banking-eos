@@ -6,11 +6,11 @@ export interface ProvisioningOperationStore {
   /** Atomically create an operation or return the existing operation for this operationId. */
   createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void>;
   /** Atomically claim a step using its idempotency key; concurrent workers must not both claim it. */
-  claimStep(operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim>;
-  markStepSucceeded(operationId: string, stepId: string, outputDigest?: string): Promise<void>;
-  markStepFailed(operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void>;
-  markOperationState(operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void>;
-  getStepState(operationId: string, stepId: string): Promise<"pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">;
+  claimStep(institutionId: string, operationId: string, step: ProvisioningStep, attempt: number): Promise<StepClaim>;
+  markStepSucceeded(institutionId: string, operationId: string, stepId: string, outputDigest?: string): Promise<void>;
+  markStepFailed(institutionId: string, operationId: string, stepId: string, errorCode: string, retryable: boolean): Promise<void>;
+  markOperationState(institutionId: string, operationId: string, state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal"): Promise<void>;
+  getStepState(institutionId: string, operationId: string, stepId: string): Promise<"pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal">;
 }
 
 export interface ProvisioningStepExecutor {
@@ -102,7 +102,7 @@ export class ProvisioningOrchestrator {
     if (!context.actorId.trim() || !context.correlationId.trim()) throw new ProvisioningPlanError("actorId and correlationId are required");
 
     await this.store.createOrGet(plan, context);
-    await this.store.markOperationState(plan.operationId, "provisioning");
+    await this.store.markOperationState(plan.institutionId, plan.operationId, "provisioning");
     const completedStepIds: string[] = [];
     const skippedStepIds: string[] = [];
     const completed = new Set<string>();
@@ -113,16 +113,16 @@ export class ProvisioningOrchestrator {
       const runnable = [...pending.values()].find((step) => step.dependsOn.every((id) => completed.has(id)));
       if (!runnable) {
         const blockedStepId = pending.keys().next().value as string;
-        await this.store.markOperationState(plan.operationId, "failed-terminal");
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId, errorCode: "DEPENDENCY_NOT_COMPLETED" };
       }
 
       if (runnable.requiresExternalChangeApproval && !options.approvedExternalStepIds?.has(runnable.id)) {
-        await this.store.markOperationState(plan.operationId, "failed-retryable");
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
         return { operationId: plan.operationId, state: "blocked", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "EXTERNAL_APPROVAL_REQUIRED" };
       }
 
-      const existing = await this.store.getStepState(plan.operationId, runnable.id);
+      const existing = await this.store.getStepState(plan.institutionId, plan.operationId, runnable.id);
       if (existing === "succeeded") {
         completed.add(runnable.id);
         skippedStepIds.push(runnable.id);
@@ -130,11 +130,11 @@ export class ProvisioningOrchestrator {
         continue;
       }
       if (existing === "failed-terminal") {
-        await this.store.markOperationState(plan.operationId, "failed-terminal");
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_TERMINAL_FAILURE" };
       }
 
-      const claim = await this.store.claimStep(plan.operationId, runnable, attempt);
+      const claim = await this.store.claimStep(plan.institutionId, plan.operationId, runnable, attempt);
       if (claim === "already-succeeded") {
         completed.add(runnable.id);
         skippedStepIds.push(runnable.id);
@@ -142,26 +142,26 @@ export class ProvisioningOrchestrator {
         continue;
       }
       if (claim === "already-running") {
-        await this.store.markOperationState(plan.operationId, "failed-retryable");
+        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
         return { operationId: plan.operationId, state: "failed-retryable", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "STEP_ALREADY_RUNNING" };
       }
 
       try {
         const output = await this.executor.execute({ plan, step: runnable, context });
-        await this.store.markStepSucceeded(plan.operationId, runnable.id, output.outputDigest);
+        await this.store.markStepSucceeded(plan.institutionId, plan.operationId, runnable.id, output.outputDigest);
         completed.add(runnable.id);
         completedStepIds.push(runnable.id);
         pending.delete(runnable.id);
       } catch (error) {
         const errorCode = error instanceof Error ? error.name || "STEP_EXECUTION_FAILED" : "STEP_EXECUTION_FAILED";
         const retryable = attempt < runnable.retry.maxAttempts;
-        await this.store.markStepFailed(plan.operationId, runnable.id, errorCode, retryable);
-        await this.store.markOperationState(plan.operationId, retryable ? "failed-retryable" : "failed-terminal");
+        await this.store.markStepFailed(plan.institutionId, plan.operationId, runnable.id, errorCode, retryable);
+        await this.store.markOperationState(plan.institutionId, plan.operationId, retryable ? "failed-retryable" : "failed-terminal");
         return { operationId: plan.operationId, state: retryable ? "failed-retryable" : "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode };
       }
     }
 
-    await this.store.markOperationState(plan.operationId, "ready");
+    await this.store.markOperationState(plan.institutionId, plan.operationId, "ready");
     return { operationId: plan.operationId, state: "ready", completedStepIds, skippedStepIds };
   }
 }
