@@ -69,3 +69,14 @@ The next implementation increment adds `src/installer-service.ts`, an applicatio
 - The service has no HTTP listener, session implementation, authorization implementation, provider executor or external side effects. A host must inject the real BE-004 adapter and customer-managed persistence/audit implementations.
 
 Tests cover authorization denial, cross-institution rejection, approval gating and approved-revision-only plan creation. This is a server-side service boundary, not a deployed or production-ready installer API.
+
+
+## Customer installation and API implementation
+
+The customer-owned database installer and authenticated HTTP API now exist as executable package components. The installer applies the Institutional Core and provisioning migrations to the customer's PostgreSQL instance with checksum verification and a migration advisory lock. The API exposes institution-scoped draft, approval, provisioning-plan and operation-status routes, and writes installer audit events to the customer's database.
+
+The HTTP host does not implement authentication. A customer deployment must inject a BE-004-backed authenticator that verifies credentials and derives trusted actor/institution context, plus the existing BE-004 authorization boundary. The server binds to loopback by default and must sit behind the customer's TLS gateway for remote access.
+
+Draft approval re-reads and validates the persisted content and verifies its SHA-256 digest before the conditional approval transition. The plan/status API persists and reads only customer-scoped records.
+
+This milestone is executable application infrastructure, not yet a production installer distribution: no provider executors, public exposure, app generation, external integrations, employee accounts or infrastructure changes are performed.
