@@ -65,6 +65,15 @@ describe("InstitutionInstallerService", () => {
     });
   });
 
+  it("restores an approved revision so the customer can resume plan preparation", async () => {
+    const f = fixture();
+    vi.mocked(f.configurations.getDraft).mockResolvedValueOnce(null);
+    const result = await f.service.getDraft(actor, "bank-1", 1);
+    expect(result.status).toBe("approved");
+    expect(result.approvedBy).toBe("operator-1");
+    expect(result.content).toEqual(setup);
+  });
+
   it("refuses to restore a draft whose stored digest does not match its content", async () => {
     const f = fixture();
     vi.mocked(f.configurations.getDraft).mockResolvedValueOnce({
