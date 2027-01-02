@@ -33,8 +33,11 @@ The initial browser prototype is located at `experience-centre/index.html`. It i
 - Configurable department and role lists.
 - Module selection.
 - Generated institutional dashboard mock-up.
+- Role switcher with distinct executive, control/compliance, manager and employee workspace views.
+- Click-through sample approval workflow with clearly simulated states.
 - Sample institution loader.
 - Responsive layout and explicit demo-mode disclosure.
+- Automated CI validation of inline JavaScript syntax, required interactions and the no-network browser-only boundary.
 - No server persistence and no external calls.
 
 ### Stage 2 — guided product walkthrough
@@ -91,6 +94,8 @@ Do not log raw institution forms or confidential content into analytics.
 - No external requests from the Stage 1 preview.
 - Clear simulation disclaimer and safe-data warning.
 - No live provisioning, access grants or banking integrations.
+- Role switching and sample workflow actions remain local demonstrations.
+- Automated Experience Centre validation passes in CI.
 - CTA links resolve to approved sales / purchase / release endpoints.
 - Privacy notice and consent are present before any future personal-data collection.
 - Automated tests for input validation, escaping, preview rendering and no-network behaviour before production promotion.
