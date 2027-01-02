@@ -63,6 +63,27 @@ export class InstitutionInstallerService {
     return draft;
   }
 
+  async getDraft(actor: InstallerActorContext, institutionId: string, revision: number): Promise<InstitutionConfigurationDraftRef & { content: unknown }> {
+    this.assertActorScope(actor, institutionId);
+    await this.authorization.assertAllowed({
+      actorId: actor.actorId, institutionId, action: "institution.configuration.read",
+      resourceId: String(revision),
+    });
+    if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid configuration revision.");
+    const draft = await this.configurations.getDraft(institutionId, revision);
+    if (!draft) throw new Error("Configuration draft was not found in the authorized institution scope.");
+    const validation = validateInstitutionSetup(draft.content);
+    if (!validation.valid || (draft.content as InstitutionSetup).institutionId !== institutionId) {
+      throw new Error("Stored configuration draft failed validation.");
+    }
+    const contentDigest = computeContentDigest(draft.content);
+    if (contentDigest !== draft.contentDigest) throw new Error("Configuration draft integrity check failed.");
+    await this.audit.record("institution.configuration.draft-read", actor, {
+      revision, contentDigest,
+    });
+    return { institutionId, revision, schemaVersion: draft.schemaVersion, contentDigest, content: draft.content };
+  }
+
   async approveDraft(actor: InstallerActorContext, institutionId: string, revision: number): Promise<InstitutionConfigurationRef> {
     this.assertActorScope(actor, institutionId);
     await this.authorization.assertAllowed({
