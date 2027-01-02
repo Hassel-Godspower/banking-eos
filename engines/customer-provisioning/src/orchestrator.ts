@@ -143,15 +143,6 @@ export class ProvisioningOrchestrator {
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId, errorCode: "DEPENDENCY_NOT_COMPLETED" };
       }
 
-      if (runnable.requiresExternalChangeApproval) {
-        const approved = options.isExternalStepApproved
-          ? await options.isExternalStepApproved(runnable.id)
-          : options.approvedExternalStepIds?.has(runnable.id) === true;
-        if (!approved) {
-          await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
-          return { operationId: plan.operationId, state: "blocked", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "EXTERNAL_APPROVAL_REQUIRED" };
-        }
-      }
 
       const existing = await this.store.getStepState(plan.institutionId, plan.operationId, runnable.id);
       if (existing === "succeeded") {
@@ -169,6 +160,15 @@ export class ProvisioningOrchestrator {
       if (attempt > runnable.retry.maxAttempts) {
         await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "MAX_ATTEMPTS_EXHAUSTED" };
+      }
+      if (runnable.requiresExternalChangeApproval) {
+        const approved = options.isExternalStepApproved
+          ? await options.isExternalStepApproved(runnable.id)
+          : options.approvedExternalStepIds?.has(runnable.id) === true;
+        if (!approved) {
+          await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
+          return { operationId: plan.operationId, state: "blocked", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "EXTERNAL_APPROVAL_REQUIRED" };
+        }
       }
       const claim = await this.store.claimStep(plan.institutionId, plan.operationId, runnable, attempt, { workerId, leaseSeconds: Math.max(30, runnable.timeoutSeconds + 15) });
       if (claim === "already-succeeded") {
