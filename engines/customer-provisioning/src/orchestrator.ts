@@ -163,11 +163,6 @@ export class ProvisioningOrchestrator {
         await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "MAX_ATTEMPTS_EXHAUSTED" };
       }
-      const attempt = (await this.store.getStepAttemptCount(plan.institutionId, plan.operationId, runnable.id)) + 1;
-      if (attempt > runnable.retry.maxAttempts) {
-        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-terminal");
-        return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "MAX_ATTEMPTS_EXHAUSTED" };
-      }
       const claim = await this.store.claimStep(plan.institutionId, plan.operationId, runnable, attempt, { workerId, leaseSeconds: Math.max(30, runnable.timeoutSeconds + 15) });
       if (claim === "already-succeeded") {
         completed.add(runnable.id);
