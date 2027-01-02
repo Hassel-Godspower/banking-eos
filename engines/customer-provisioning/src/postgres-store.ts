@@ -27,6 +27,7 @@ export interface InstitutionConfigurationRegistry {
   saveDraft(input: {
     institutionId: string; revision: number; schemaVersion: string; content: unknown; createdBy: string;
   }): Promise<InstitutionConfigurationDraftRef>;
+  getDraft(institutionId: string, revision: number): Promise<{ content: unknown; contentDigest: string; schemaVersion: string } | null>;
   approve(input: { institutionId: string; revision: number; actorId: string; approvedAt: string }): Promise<InstitutionConfigurationRef>;
   getApproved(institutionId: string, revision: number): Promise<{ ref: InstitutionConfigurationRef; content: unknown } | null>;
 }
@@ -49,6 +50,16 @@ export class PostgresInstitutionConfigurationRegistry implements InstitutionConf
       [input.institutionId, input.revision, input.schemaVersion, JSON.stringify(input.content), contentDigest, input.createdBy],
     );
     return { institutionId: input.institutionId, revision: input.revision, contentDigest, schemaVersion: input.schemaVersion };
+  }
+
+  async getDraft(institutionId: string, revision: number): Promise<{ content: unknown; contentDigest: string; schemaVersion: string } | null> {
+    const result = await this.db.query<{ content: unknown; content_digest: string; schema_version: string }>(
+      `SELECT content,content_digest,schema_version FROM customer_provisioning.institution_config_revisions
+       WHERE institution_id=$1 AND revision=$2 AND status='draft'`,
+      [institutionId, revision],
+    );
+    const row = result.rows[0];
+    return row ? { content: row.content, contentDigest: row.content_digest, schemaVersion: row.schema_version } : null;
   }
 
   async approve(input: { institutionId: string; revision: number; actorId: string; approvedAt: string }): Promise<InstitutionConfigurationRef> {
