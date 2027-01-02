@@ -44,6 +44,8 @@ export interface ProvisioningStepExecutor {
 export interface ProvisioningRunOptions {
   /** Exact step IDs explicitly approved by an authorized customer operator. */
   approvedExternalStepIds?: ReadonlySet<string>;
+  /** Optional just-in-time approval check performed immediately before an external step is claimed. */
+  isExternalStepApproved?: (stepId: string) => Promise<boolean>;
   /** Stable identifier for this customer-managed worker process. */
   workerId?: string;
 }
@@ -141,9 +143,14 @@ export class ProvisioningOrchestrator {
         return { operationId: plan.operationId, state: "failed-terminal", completedStepIds, skippedStepIds, blockedStepId, errorCode: "DEPENDENCY_NOT_COMPLETED" };
       }
 
-      if (runnable.requiresExternalChangeApproval && !options.approvedExternalStepIds?.has(runnable.id)) {
-        await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
-        return { operationId: plan.operationId, state: "blocked", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "EXTERNAL_APPROVAL_REQUIRED" };
+      if (runnable.requiresExternalChangeApproval) {
+        const approved = options.isExternalStepApproved
+          ? await options.isExternalStepApproved(runnable.id)
+          : options.approvedExternalStepIds?.has(runnable.id) === true;
+        if (!approved) {
+          await this.store.markOperationState(plan.institutionId, plan.operationId, "failed-retryable");
+          return { operationId: plan.operationId, state: "blocked", completedStepIds, skippedStepIds, blockedStepId: runnable.id, errorCode: "EXTERNAL_APPROVAL_REQUIRED" };
+        }
       }
 
       const existing = await this.store.getStepState(plan.institutionId, plan.operationId, runnable.id);
