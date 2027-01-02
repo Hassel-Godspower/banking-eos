@@ -22,10 +22,11 @@ const actor = {
 function fixture() {
   const configurations = {
     saveDraft: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: "a".repeat(64), schemaVersion: "1.0" })),
+    getDraft: vi.fn(async () => ({ content: setup, contentDigest: "a".repeat(64), schemaVersion: "1.0" })),
     approve: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: "a".repeat(64), schemaVersion: "1.0", approvedBy: input.actorId, approvedAt: input.approvedAt })),
     getApproved: vi.fn(async () => ({ ref: { institutionId: "bank-1", revision: 1, contentDigest: "a".repeat(64), schemaVersion: "1.0", approvedBy: "operator-1", approvedAt: actor.occurredAt }, content: setup })),
   } as unknown as InstitutionConfigurationRegistry;
-  const operations = { createOrGet: vi.fn(async () => {}) } as unknown as ProvisioningOperationStore;
+  const operations = { createOrGet: vi.fn(async () => {}), getStatus: vi.fn(async () => null) } as unknown as ProvisioningOperationStore;
   const authorization = { assertAllowed: vi.fn(async () => {}) } as unknown as AuthorizationBoundary;
   const audit = { record: vi.fn(async () => {}) } as unknown as ProvisioningAuditSink;
   return { service: new InstitutionInstallerService(configurations, operations, authorization, audit), configurations, operations, authorization, audit };
@@ -58,6 +59,15 @@ describe("InstitutionInstallerService", () => {
     const result = await f.service.approveDraft(actor, "bank-1", 1);
     expect(result.approvedBy).toBe("operator-1");
     expect(f.authorization.assertAllowed).toHaveBeenCalledWith({ actorId: "operator-1", institutionId: "bank-1", action: "institution.configuration.approve", resourceId: "1" });
+  });
+
+  it("refuses approval when stored draft content has been tampered with", async () => {
+    const f = fixture();
+    vi.mocked(f.configurations.getDraft).mockResolvedValueOnce({
+      content: setup, contentDigest: "b".repeat(64), schemaVersion: "1.0",
+    });
+    await expect(f.service.approveDraft(actor, "bank-1", 1)).rejects.toThrow("integrity check");
+    expect(f.configurations.approve).not.toHaveBeenCalled();
   });
 
   it("prepares a durable plan only from an approved scoped revision", async () => {
