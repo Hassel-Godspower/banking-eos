@@ -34,6 +34,7 @@ beforeAll(async () => {
     "../migrations/0001_customer_provisioning.sql",
     "../migrations/0002_installer_audit.sql",
     "../migrations/0003_institution_scope_rls.sql",
+    "../migrations/0004_provisioning_worker_leases.sql",
   ]) {
     const migration = readFileSync(new URL(migrationPath, import.meta.url), "utf8");
     await pool.query(migration);
@@ -86,7 +87,7 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
       const approved = await registry.approve({ institutionId, revision: 1, actorId: "test-approver", approvedAt: new Date().toISOString() });
       expect(approved.approvedBy).toBe("test-approver");
       expect((await registry.getApproved(institutionId, 1))?.ref.contentDigest).toBe(draftDigest);
-      const plan: ProvisioningPlan = { operationId, deploymentId: "deployment-" + randomUUID(), institutionId, configRevision: 1, steps: [step], plannedAt: new Date().toISOString(), requiresApproval: false };
+      const plan: ProvisioningPlan = { operationId, deploymentId: "deployment-" + randomUUID(), institutionId, configRevision: 1, steps: [step, { ...step, id: "recovery-step", idempotencyKey: "recovery-key-v1" }], plannedAt: new Date().toISOString(), requiresApproval: false };
       await store.createOrGet(plan, context);
       await expect(store.claimStep("another-institution", operationId, step, 1)).rejects.toThrow("outside the institution scope");
     });
@@ -99,10 +100,19 @@ describe("PostgreSQL customer provisioning persistence and tenant isolation", ()
     await db.runInInstitutionScope(institutionId, async () => {
       await store.markStepSucceeded(institutionId, operationId, step.id, "sha256:test-output");
       expect(await store.getStepState(institutionId, operationId, step.id)).toBe("succeeded");
+      const recoveryStep = { ...step, id: "recovery-step", idempotencyKey: "recovery-key-v1" };
+      expect(await store.claimStep(institutionId, operationId, recoveryStep, 1, { workerId: "worker-a", leaseSeconds: 1 })).toBe("claimed");
+    });
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    await db.runInInstitutionScope(institutionId, async () => {
+      const recoveryStep = { ...step, id: "recovery-step", idempotencyKey: "recovery-key-v1" };
+      expect(await store.claimStep(institutionId, operationId, recoveryStep, 2, { workerId: "worker-b", leaseSeconds: 30 })).toBe("claimed");
+      await expect(store.markStepSucceeded(institutionId, operationId, recoveryStep.id, "sha256:stale", "worker-a")).rejects.toThrow("lost its running claim");
+      await store.markStepSucceeded(institutionId, operationId, recoveryStep.id, "sha256:recovered", "worker-b");
       await store.markOperationState(institutionId, operationId, "ready");
       const status = await store.getStatus(institutionId, operationId);
       expect(status?.state).toBe("ready");
-      expect(status?.steps[0]?.state).toBe("succeeded");
+      expect(status?.steps.every(item => item.state === "succeeded")).toBe(true);
     });
   });
 
