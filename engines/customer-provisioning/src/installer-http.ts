@@ -129,8 +129,9 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       if (req.method === "POST" && match) {
         const institutionId = decodeURIComponent(match[1]);
         const body = await jsonBody(req, limit);
-        if (!positiveInteger(body.revision) || !("setup" in body)) throw new HttpFailure(400, "revision and setup are required.");
-        const result = await options.runInInstitutionScope(institutionId, () => options.service.saveDraft(actor, { institutionId, revision: body.revision, setup: body.setup }));
+        const revision = body.revision;
+        if (!positiveInteger(revision) || !("setup" in body)) throw new HttpFailure(400, "revision and setup are required.");
+        const result = await options.runInInstitutionScope(institutionId, () => options.service.saveDraft(actor, { institutionId, revision, setup: body.setup }));
         send(res, 201, result); return;
       }
 
@@ -147,11 +148,14 @@ export function createInstallerServer(options: InstallerHttpOptions): Server {
       if (req.method === "POST" && match) {
         const institutionId = decodeURIComponent(match[1]);
         const body = await jsonBody(req, limit);
-        if (!positiveInteger(body.revision) || typeof body.operationId !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(body.operationId) || typeof body.plannedAt !== "string") {
+        const revision = body.revision;
+        const operationId = body.operationId;
+        const plannedAt = body.plannedAt;
+        if (!positiveInteger(revision) || typeof operationId !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(operationId) || typeof plannedAt !== "string") {
           throw new HttpFailure(400, "A positive revision, safe operationId and plannedAt timestamp are required.");
         }
         const result = await options.runInInstitutionScope(institutionId, () => options.service.prepareProvisioning(actor, {
-          institutionId, revision: body.revision, operationId: body.operationId, plannedAt: body.plannedAt,
+          institutionId, revision, operationId, plannedAt,
         }));
         send(res, 201, result); return;
       }
