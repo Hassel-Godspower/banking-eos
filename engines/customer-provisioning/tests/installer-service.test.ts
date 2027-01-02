@@ -4,6 +4,7 @@ import type { InstitutionConfigurationRegistry } from "../src/postgres-store.js"
 import type { ProvisioningOperationStore } from "../src/orchestrator.js";
 import type { AuthorizationBoundary, ProvisioningAuditSink } from "../src/index.js";
 import type { InstitutionSetup } from "../src/institution-setup.js";
+import { computeContentDigest } from "../src/postgres-store.js";
 
 const setup: InstitutionSetup = {
   schemaVersion: "1.0", deploymentId: "deployment-1", institutionId: "bank-1",
@@ -21,7 +22,7 @@ const actor = {
 };
 function fixture() {
   const configurations = {
-    saveDraft: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: "a".repeat(64), schemaVersion: "1.0" })),
+    saveDraft: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: computeContentDigest(setup), schemaVersion: "1.0" })),
     getDraft: vi.fn(async () => ({ content: setup, contentDigest: "a".repeat(64), schemaVersion: "1.0" })),
     approve: vi.fn(async (input: any) => ({ institutionId: input.institutionId, revision: input.revision, contentDigest: "a".repeat(64), schemaVersion: "1.0", approvedBy: input.actorId, approvedAt: input.approvedAt })),
     getApproved: vi.fn(async () => ({ ref: { institutionId: "bank-1", revision: 1, contentDigest: "a".repeat(64), schemaVersion: "1.0", approvedBy: "operator-1", approvedAt: actor.occurredAt }, content: setup })),
