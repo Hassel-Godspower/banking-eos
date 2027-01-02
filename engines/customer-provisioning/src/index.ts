@@ -169,3 +169,5 @@ export * from "./installer-http.js";
 export * from "./postgres-database.js";
 
 export * from "./provisioning-execution.js";
+
+export * from "./local-provisioning.js";
