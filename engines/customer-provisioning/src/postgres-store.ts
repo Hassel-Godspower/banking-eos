@@ -155,6 +155,23 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     };
   }
 
+  async getPlan(institutionId: string, operationId: string): Promise<ProvisioningPlan | null> {
+    const result = await this.db.query<{ plan: ProvisioningPlan; plan_digest: string; institution_id: string }>(
+      `SELECT plan,btrim(plan_digest) AS plan_digest,institution_id
+       FROM customer_provisioning.provisioning_operations
+       WHERE operation_id=$1 AND institution_id=$2`,
+      [operationId, institutionId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    const plan = typeof row.plan === "string" ? JSON.parse(row.plan) as ProvisioningPlan : row.plan;
+    if (row.institution_id !== institutionId || plan.institutionId !== institutionId ||
+        plan.operationId !== operationId || digest(plan) !== row.plan_digest) {
+      throw new Error("Stored provisioning plan integrity or institution scope check failed.");
+    }
+    return plan;
+  }
+
   async createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void> {
     if (context.institutionId !== plan.institutionId) throw new Error("Institution scope mismatch.");
     const planDigest = digest(plan);
