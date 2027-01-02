@@ -289,6 +289,17 @@ export class PostgresProvisioningOperationStore implements ProvisioningOperation
     return result.rows[0].state;
   }
 
+  async getStepAttemptCount(institutionId: string, operationId: string, stepId: string): Promise<number> {
+    const result = await this.db.query<{ attempt_count: number }>(
+      `SELECT s.attempt_count FROM customer_provisioning.provisioning_steps s
+       JOIN customer_provisioning.provisioning_operations o ON o.operation_id=s.operation_id
+       WHERE s.operation_id=$1 AND o.institution_id=$2 AND s.step_id=$3`,
+      [operationId, institutionId, stepId],
+    );
+    if (!result.rows[0]) throw new Error("Provisioning step does not exist in the institution scope.");
+    return Number(result.rows[0].attempt_count);
+  }
+
   private async audit(operationId: string, context: AuditContext, eventType: string, details: Record<string, string>): Promise<void> {
     await this.db.query(
       `INSERT INTO customer_provisioning.provisioning_audit_events
