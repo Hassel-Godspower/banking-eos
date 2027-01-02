@@ -46,6 +46,11 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      - name: Validate customer database installer against disposable PostgreSQL
+        run: pnpm install:customer
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/be001_test
+      - run: node --check engines/customer-provisioning/scripts/install.mjs
       - run: pnpm typecheck:be-001
       - run: pnpm typecheck:provisioning
       - run: pnpm test:provisioning
