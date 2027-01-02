@@ -13,7 +13,11 @@ export interface ProvisioningPgPool extends ProvisioningPgQueryable { connect():
 export class PostgresProvisioningDatabase implements ProvisioningPgQueryable {
   private readonly context = new AsyncLocalStorage<ProvisioningPgQueryable>();
 
-  constructor(private readonly pool: ProvisioningPgPool) {}
+  constructor(private readonly pool: ProvisioningPgPool, private readonly options: { databaseRole?: string } = {}) {
+    if (options.databaseRole && !/^[a-z_][a-z0-9_]{0,62}$/.test(options.databaseRole)) {
+      throw new Error("databaseRole must be a safe PostgreSQL role identifier.");
+    }
+  }
 
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<ProvisioningQueryResult<Row>> {
     return (this.context.getStore() ?? this.pool).query<Row>(sql, values);
@@ -24,6 +28,7 @@ export class PostgresProvisioningDatabase implements ProvisioningPgQueryable {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      if (this.options.databaseRole) await client.query('SET LOCAL ROLE "' + this.options.databaseRole + '"');
       await client.query("SELECT set_config('app.institution_id',$1,true)", [institutionId]);
       const result = await this.context.run(client, work);
       await client.query("COMMIT");
