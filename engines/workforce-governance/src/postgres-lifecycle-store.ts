@@ -15,6 +15,16 @@ export class PostgresTaskLifecycleStore implements TaskLifecycleStore{
    return r.rows[0]?map(r.rows[0]):null;
   });
  }
+ async listTasks(i:{institutionId:string;employeeId?:string;supervisorId?:string;state?:SopTaskOccurrence["state"];limit:number}):Promise<SopTaskOccurrence[]>{
+  if(Boolean(i.employeeId)===Boolean(i.supervisorId))throw new Error("Exactly one employee or supervisor scope is required.");
+  return this.db.transaction(async c=>{
+   await c.query("SELECT set_config('app.institution_id',$1,true)",[i.institutionId]);
+   const result=i.employeeId
+    ?await c.query<Row>("SELECT * FROM workforce_governance.sop_task_occurrences WHERE institution_id=$1 AND employee_id=$2 AND ($3::text IS NULL OR state=$3) ORDER BY due_at ASC,task_id ASC LIMIT $4",[i.institutionId,i.employeeId,i.state??null,i.limit])
+    :await c.query<Row>("SELECT * FROM workforce_governance.sop_task_occurrences WHERE institution_id=$1 AND supervisor_id=$2 AND ($3::text IS NULL OR state=$3) ORDER BY due_at ASC,task_id ASC LIMIT $4",[i.institutionId,i.supervisorId,i.state??null,i.limit]);
+   return result.rows.map(map);
+  });
+ }
  async transition(i:Parameters<TaskLifecycleStore["transition"]>[0]):Promise<"updated"|"conflict">{
   return this.db.transaction(async c=>{
    await c.query("SELECT set_config('app.institution_id',$1,true)",[i.institutionId]);
