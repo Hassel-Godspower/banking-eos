@@ -16,7 +16,7 @@ const plan:ProvisioningPlan={
 };
 function fixture(){
  const queries:string[]=[];
- const db={query:vi.fn(async(sql:string)=>{queries.push(sql);if(sql.includes("SELECT step_id"))return {rows:[{step_id:"configure-federated-identity"}],rowCount:1};return {rows:[{approved_at:actor.occurredAt,approved_by:actor.actorId}],rowCount:1};})} as unknown as ProvisioningPgQueryable;
+ const db={query:vi.fn(async(sql:string)=>{queries.push(sql);if(sql.includes("SELECT step_id"))return {rows:[{step_id:"configure-federated-identity"}],rowCount:1};if(sql.includes("SELECT EXISTS"))return {rows:[{approved:true}],rowCount:1};return {rows:[{approved_at:actor.occurredAt,approved_by:actor.actorId}],rowCount:1};})} as unknown as ProvisioningPgQueryable;
  const operations={getPlan:vi.fn(async()=>plan)} as unknown as ProvisioningOperationStore;
  const authorization={assertAllowed:vi.fn(async()=>{})} as unknown as AuthorizationBoundary;
  const audit={record:vi.fn(async()=>{})} as unknown as ProvisioningAuditSink;
@@ -62,5 +62,6 @@ describe("durable external provisioning approvals",()=>{
   const result=await f.store.getApprovedStepIds({institutionId:"bank-tenant",operationId:"operation-123"});
   expect(result).toEqual(new Set(["configure-federated-identity"]));
   expect(f.queries[0]).toContain("status='approved'");
+  expect(await f.store.isStepApproved({institutionId:"bank-tenant",operationId:"operation-123",stepId:"configure-federated-identity"})).toBe(true);
  });
 });
