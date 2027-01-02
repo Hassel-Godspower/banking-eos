@@ -2,7 +2,25 @@ import type { AuditContext, ProvisioningPlan, ProvisioningStep } from "./index.j
 
 export type StepClaim = "claimed" | "already-succeeded" | "already-running";
 
+export interface ProvisioningStepStatus {
+  stepId: string;
+  state: "pending" | "running" | "succeeded" | "failed-retryable" | "failed-terminal";
+  attemptCount: number;
+  errorCode?: string;
+  updatedAt: string;
+}
+export interface ProvisioningOperationStatus {
+  operationId: string;
+  institutionId: string;
+  configRevision: number;
+  state: "provisioning" | "ready" | "failed-retryable" | "failed-terminal";
+  createdAt: string;
+  updatedAt: string;
+  steps: ProvisioningStepStatus[];
+}
+
 export interface ProvisioningOperationStore {
+  getStatus(institutionId: string, operationId: string): Promise<ProvisioningOperationStatus | null>;
   /** Atomically create an operation or return the existing operation for this operationId. */
   createOrGet(plan: ProvisioningPlan, context: AuditContext): Promise<void>;
   /** Atomically claim a step using its idempotency key; concurrent workers must not both claim it. */
