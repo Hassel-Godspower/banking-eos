@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import {
   InstitutionInstallerService, PostgresInstitutionConfigurationRegistry,
   PostgresProvisioningOperationStore, PostgresProvisioningAuditSink, listenInstallerServer,
-  type InstallerRequestAuthenticator, type AuthorizationBoundary,
+  type InstallerRequestAuthenticator, type AuthorizationBoundary, type ProvisioningPgQueryable,
 } from "../src/index.js";
 
 const connectionString = process.env.DATABASE_URL;
@@ -35,11 +35,17 @@ try {
     throw new Error("BE-004 adapter must supply a verified bearer authenticator and authorization boundary.");
   }
 
+  const db: ProvisioningPgQueryable = {
+    async query<Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) {
+      const result = await pool.query(sql, [...values]);
+      return { rows: result.rows as Row[], rowCount: result.rowCount };
+    },
+  };
   const service = new InstitutionInstallerService(
-    new PostgresInstitutionConfigurationRegistry(pool),
-    new PostgresProvisioningOperationStore(pool),
+    new PostgresInstitutionConfigurationRegistry(db),
+    new PostgresProvisioningOperationStore(db),
     adapters.authorization,
-    new PostgresProvisioningAuditSink(pool),
+    new PostgresProvisioningAuditSink(db),
   );
   const running = await listenInstallerServer({
     service, authenticator: adapters.authenticator,
